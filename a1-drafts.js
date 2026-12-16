@@ -76,11 +76,16 @@
     persist({...latest,schema:1,owner:row.owner,deleted:true,label:'Closed draft',data:{},source:null,synced:false});remote.delete(row.id);scheduleCloud();
   }
   function render(){
-    const panel=document.getElementById('draftRecovery');if(!panel)return;
-    panel.hidden=!account();if(panel.hidden){panel.replaceChildren();return;}
-    const summary=document.createElement('summary'),list=document.createElement('div'),note=document.createElement('p');
-    let rows;try{rows=readRows();}catch{summary.textContent='Draft recovery unavailable';panel.replaceChildren(summary);return;}
-    summary.textContent='Recovery drafts ('+rows.length+')';
+    renderPanel(document.getElementById('draftRecovery'));
+    renderPanel(document.getElementById('invoiceDraftsList'),'invoice');
+    const button=document.getElementById('invoiceDraftsButton');if(button){try{button.textContent='Drafts ('+readRows().filter(r=>r.kind==='invoice').length+')';}catch{button.textContent='Drafts';}}
+  }
+  function renderPanel(panel,kind=null){
+    if(!panel)return;
+    panel.hidden=!account()||!!kind&&!allowed('invoices');if(panel.hidden){panel.replaceChildren();return;}
+    const summary=document.createElement(kind?'h4':'summary'),list=document.createElement('div'),note=document.createElement('p');
+    let rows;try{rows=readRows().filter(row=>!kind||row.kind===kind);}catch{summary.textContent='Draft recovery unavailable';panel.replaceChildren(summary);return;}
+    summary.textContent=(kind?'Invoice & PO drafts (':'Recovery drafts (')+rows.length+')';
     note.textContent=cloudEnabled()?'Drafts autosave to your database for access on other devices. A local copy covers connection failures. Restore to review, then use Save to save the actual record. Photos and attachments must be selected again.':'Saved automatically on this browser after edits and every 2 minutes. Restore to review, then use Save to save the actual record. Photos and attachments must be selected again.';
     list.className='draft-list';
     for(const row of rows){
@@ -88,7 +93,7 @@
       label.textContent=row.label+' · '+new Date(row.updatedAt).toLocaleString()+(cloudEnabled()?(row.synced?' · Database saved':' · Waiting to sync'):'');
       card.append(label,button('Restore',()=>restore(row)),button('Discard',()=>discard(row)));list.append(card);
     }
-    if(!rows.length)list.textContent='No unfinished drafts.';
+    if(!rows.length)list.textContent=kind?'No invoice or PO drafts for this login. Start entering an invoice to autosave a draft.':'No unfinished drafts.';
     panel.replaceChildren(summary,note,list);
     if(cloudEnabled()){panel.append(button('Refresh drafts',()=>refresh(true)));if(cloudError){const warning=document.createElement('p');warning.textContent='Database connection unavailable. Showing available recovery copies; unsynced changes will retry.';panel.append(warning);}}
   }
@@ -149,7 +154,7 @@
     if(row.owner!==account()||!confirm('Discard this recovery copy? This does not delete a saved record.'))return;
     try{closeRow(row);const b=active.get(row.kind);if(b?.id===row.id){b.baseline=encode(clone(b.read()));b.dirty=false;status(b,'Recovery copy discarded. New edits will autosave.');}render();}catch{alert('Draft could not be discarded.');}
   }
-  function clear(){clearTimeout(timer);clearTimeout(cloudTimer);timer=null;cloudTimer=null;lastRefresh=0;cloudError=false;remote.clear();memory.clear();closedIds.clear();active.clear();document.getElementById('draftRecovery')?.replaceChildren();const panel=document.getElementById('draftRecovery');if(panel)panel.hidden=true;document.querySelectorAll('[data-draft-status]').forEach(n=>n.remove());}
+  function clear(){clearTimeout(timer);clearTimeout(cloudTimer);timer=null;cloudTimer=null;lastRefresh=0;cloudError=false;remote.clear();memory.clear();closedIds.clear();active.clear();document.getElementById('draftRecovery')?.replaceChildren();const panel=document.getElementById('draftRecovery');if(panel)panel.hidden=true;document.querySelectorAll('[data-draft-status]').forEach(n=>n.remove());const invoiceList=document.getElementById('invoiceDraftsList');if(invoiceList){invoiceList.replaceChildren();invoiceList.hidden=true;}}
   // Raw values retain unfinished numeric input as well as the structured document.
   function raw(element){return [...element.querySelectorAll('input[id],textarea[id],select[id],[data-line],[data-hotel-line],[data-car-line],[data-flight-line]')].filter(n=>!['file','password','button','submit'].includes(n.type)&&!n.closest('dialog')&&!n.hasAttribute('data-contact-picker')&&!(n.id==='invNumber'&&n.readOnly)).map(n=>({id:n.id||null,line:n.dataset.line,hotelLine:n.dataset.hotelLine,carLine:n.dataset.carLine,flightLine:n.dataset.flightLine,field:n.dataset.field,value:n.value,checked:n.type==='checkbox'?n.checked:undefined}));}
   function applyRaw(element,values){for(const v of values||[]){const n=[...element.querySelectorAll('input,textarea,select')].find(n=>v.id?n.id===v.id:!!v.field&&n.dataset.field===v.field&&['line','hotelLine','carLine','flightLine'].every(k=>n.dataset[k]===v[k]));if(n&&!['file','password'].includes(n.type)){n.value=v.value;if(n.type==='checkbox')n.checked=v.checked;}}}

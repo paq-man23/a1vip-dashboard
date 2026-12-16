@@ -538,8 +538,11 @@
           <button class="cta cta-primary" onclick="startWorkspaceDocument('invoice')">New Invoice</button>
           <button class="cta cta-primary" onclick="startWorkspaceDocument('purchase')">New Purchase Order</button>
           <button class="cta cta-secondary" onclick="openInvoiceMode('history')">Saved Documents</button>
+          <button id="invoiceDraftsButton" class="cta cta-secondary" onclick="openInvoiceMode('drafts')">Drafts (0)</button>
           <button class="cta ghost" onclick="openInvoiceMode('presets')">Saved Clients / Presets</button>
         </div>
+
+        <div id="invoiceDraftsPanel" class="invoice-panel" style="display:none;"><div id="invoiceDraftsList"></div></div>
 
         <div id="invoiceEditor" class="invoice-panel">
           <div class="invoice-toolbar">
@@ -1269,7 +1272,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.99.1/dist/umd/supabase.js"></script>
 <script src="./supabase-config.js"></script>
 <script src="./a1-data.js?v=86"></script>
-<script src="./a1-drafts.js?v=86"></script>
+<script src="./a1-drafts.js?v=87"></script>
 <script src="./a1-activity.js?v=85"></script>
 <script src="./account-preview.js?v=83"></script>
 <script src="./a1-accounts.js?v=84"></script>
@@ -1552,6 +1555,14 @@
       document.getElementById('recoveryConfirm').value = '';
     });
     document.addEventListener('DOMContentLoaded', () => {
+      bindInvoiceFieldListeners();
+      bindLetterFieldListeners();
+      bindItineraryFieldListeners();
+      refreshInvoiceDatalists();
+      startNewInvoice();
+      startNewLetter();
+      startNewItinerary();
+      openInvoiceMode('editor');
       authReady = initializeAuth();
       ['loginUser','loginPass'].forEach(id => document.getElementById(id).addEventListener('keydown', event => {
         if (event.key === 'Enter') handleLogin();
@@ -2333,14 +2344,6 @@ function createBtn(label, url, isCustom=true){
           if (picker) picker.value = savedColor;
         }
       }catch(e){}
-      bindInvoiceFieldListeners();
-      bindLetterFieldListeners();
-      bindItineraryFieldListeners();
-      refreshInvoiceDatalists();
-      startNewInvoice();
-      startNewLetter();
-      startNewItinerary();
-      openInvoiceMode('editor');
       setInterval(refreshFromRemoteIfChanged, 30000);
     }
 
@@ -3050,6 +3053,9 @@ function createBtn(label, url, isCustom=true){
       setInvoiceHistoryKind(kind);startNewInvoice((kind==='purchase'?'po-':'invoice-')+area);showSection('invoices');
     }
     function openInvoiceMode(mode){
+      window.A1Drafts?.flush();
+      const drafts=document.getElementById('invoiceDraftsPanel');if(drafts)drafts.style.display=mode==='drafts'?'block':'none';
+      if(mode==='drafts'){window.A1Drafts?.render();window.A1Drafts?.refresh(true);}
       const editor = document.getElementById('invoiceEditor');
       const history = document.getElementById('invoiceHistoryPanel');
       const presets = document.getElementById('invoicePresetsPanel');
@@ -3329,7 +3335,7 @@ function createBtn(label, url, isCustom=true){
 
 
     function bindDocumentDraft(kind){
-      if(!window.A1Drafts)return;
+      if(!window.A1Drafts||!({invoice:currentInvoiceId,letter:currentLetterId,itinerary:currentItineraryId}[kind]))return;
       const config={invoice:['invoiceEditor','invoices',collectInvoiceFromForm,()=>currentInvoiceVersion],letter:['letterEditor','formLetter',collectLetterFromForm,()=>currentLetterVersion],itinerary:['itineraryEditor','tripItinerary',collectItineraryFromForm,()=>currentItineraryVersion]}[kind];
       const element=document.getElementById(config[0]);
       A1Drafts.bind(kind,{element,section:config[1],recordId:config[2]().id,version:config[3](),read:()=>({document:config[2](),raw:A1Drafts.raw(element)}),label:data=>({invoice:documentLabel(data.document.type),letter:'Form letter',itinerary:'Itinerary'}[kind])+': '+(data.document.savedName||data.document.number||data.document.clientCompany||data.document.subject||data.document.talent||'Untitled')});
