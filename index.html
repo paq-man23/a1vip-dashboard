@@ -359,7 +359,7 @@
     }
   </style>
 <link rel="stylesheet" href="./contacts.css">
-<link rel="stylesheet" href="./dashboard.css?v=74">
+<link rel="stylesheet" href="./dashboard.css?v=86">
 <link rel="stylesheet" href="./seat-sniper-workspace.css">
 <link rel="stylesheet" href="./ticket-ui.css?v=79">
 <link rel="stylesheet" href="./season-tickets.css?v=84">
@@ -448,6 +448,8 @@
       <button class="logout-btn" onclick="logout()">Logout</button>
     </div>
   </header>
+
+  <details id="draftRecovery" class="draft-recovery" hidden></details>
 
   <div id="linkStatus" class="link-status"></div>
 
@@ -1266,7 +1268,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.99.1/dist/umd/supabase.js"></script>
 <script src="./supabase-config.js"></script>
-<script src="./a1-data.js?v=83"></script>
+<script src="./a1-data.js?v=86"></script>
+<script src="./a1-drafts.js?v=86"></script>
 <script src="./a1-activity.js?v=85"></script>
 <script src="./account-preview.js?v=83"></script>
 <script src="./a1-accounts.js?v=84"></script>
@@ -1284,8 +1287,8 @@
 <script src="./assistant-skybox.js?v=82"></script>
 <script src="./a1-assistant.js?v=82"></script>
 <script src="./a1-invoice-fields.js"></script>
-<script src="./a1-contacts.js"></script>
-<script src="./season-tickets.js?v=83"></script>
+<script src="./a1-contacts.js?v=86"></script>
+<script src="./season-tickets.js?v=86"></script>
 <script src="./skybox-ui.js"></script>
 <script src="./venue-links.js?v=79"></script>
 <script src="./seat-sniper.js?v=80"></script>
@@ -1380,6 +1383,8 @@
       finally { button.disabled = false; }
     }
     function refreshCloudViews(){
+      window.A1Drafts?.render();
+      if(A1Data.authenticated?.())for(const kind of ['invoice','letter','itinerary'])if(window.A1Drafts&&!A1Drafts.has(kind))bindDocumentDraft(kind);
       refreshAccountHeader();
       refreshInvoiceDatalists(); renderInvoiceHistory(); renderInvoicePresets();
       renderLetterHistory(); renderItineraryHistory(); renderImportConflicts();
@@ -1846,6 +1851,7 @@
       setSectionMenuExpanded(!document.querySelector('.top-tabs').classList.contains('is-open'));
     }
     function showSection(id,options){
+      window.A1Drafts?.flush();
       if(A1Data.canAccess&& !A1Data.canAccess(id)&&!(id==='accounts'&&A1Data.canAccess('luxury'))){alert('Your administrator has not enabled this category for your account.');return;}
       if(['admin','manageAccounts','system','buttonManager','upload','domains'].includes(id)&&A1Data.isAdmin?.()!==true){alert('Administrator access required.');return;}
       const openSuites=id==='luxury';if(openSuites)id='accounts';
@@ -1864,7 +1870,7 @@
       if(id==='manageAccounts')window.A1Accounts?.load();
       if(id==='seatSniper')window.A1SeatSniper?.open();
       if(id==='ticketUI')window.A1TicketUI?.open(options);
-      if(id==='seasonTickets')window.A1SeasonTickets?.open();
+      if(id==='seasonTickets'&&!options?.recovery)window.A1SeasonTickets?.open();
       if(openSuites)document.getElementById('luxury')?.scrollIntoView({block:'start',behavior:'smooth'});
     }
 
@@ -3067,6 +3073,7 @@ function createBtn(label, url, isCustom=true){
 
     function startNewInvoice(type){
       currentImportConflictHash = null;
+      window.A1Drafts?.detach('invoice');
       currentInvoiceId = null;
       currentInvoiceSavedName = '';
       setInvoiceToForm(invoiceBase(type || (document.getElementById('invType')?.value || 'invoice-ticket')));
@@ -3078,6 +3085,7 @@ function createBtn(label, url, isCustom=true){
       invoice.id = 'inv-' + crypto.randomUUID();
       invoice.number = ''; invoice.autoNumber = true; invoice.numberAssignedByDB = false; invoice.origin = 'a1';
       invoice.savedName = '';
+      window.A1Drafts?.detach('invoice');
       currentInvoiceId = null;
       currentInvoiceSavedName = '';
       setInvoiceToForm(invoice);
@@ -3183,6 +3191,7 @@ function createBtn(label, url, isCustom=true){
       }
     }
     function setInvoiceToForm(invoice){
+      window.A1Drafts?.before('invoice');
       const markupDialog=document.getElementById('invoiceMarkupDialog');if(markupDialog?.open)markupDialog.close();
       invoiceMarkupTarget=null;
       const contactPicker=document.getElementById('sharedContactPicker');
@@ -3229,6 +3238,7 @@ function createBtn(label, url, isCustom=true){
       renderLineItems(invoice.lines || [invoiceLineBase(invoice.type)]);
       refreshInvoiceDatalists();
       refreshInvoicePreview();
+      bindDocumentDraft('invoice');
     }
 
     function renderLineItems(lines){
@@ -3316,6 +3326,24 @@ function createBtn(label, url, isCustom=true){
       renderLineItems(invoice.lines);
       refreshInvoicePreview();
     }
+
+
+    function bindDocumentDraft(kind){
+      if(!window.A1Drafts)return;
+      const config={invoice:['invoiceEditor','invoices',collectInvoiceFromForm,()=>currentInvoiceVersion],letter:['letterEditor','formLetter',collectLetterFromForm,()=>currentLetterVersion],itinerary:['itineraryEditor','tripItinerary',collectItineraryFromForm,()=>currentItineraryVersion]}[kind];
+      const element=document.getElementById(config[0]);
+      A1Drafts.bind(kind,{element,section:config[1],recordId:config[2]().id,version:config[3](),read:()=>({document:config[2](),raw:A1Drafts.raw(element)}),label:data=>({invoice:documentLabel(data.document.type),letter:'Form letter',itinerary:'Itinerary'}[kind])+': '+(data.document.savedName||data.document.number||data.document.clientCompany||data.document.subject||data.document.talent||'Untitled')});
+    }
+    for(const kind of ['invoice','letter','itinerary'])window.A1Drafts?.register(kind,(data,version)=>{
+      const section={invoice:'invoices',letter:'formLetter',itinerary:'tripItinerary'}[kind];
+      if(kind==='invoice'){setInvoiceToForm(data.document);currentInvoiceVersion=version;openInvoiceMode('editor');}
+      if(kind==='letter'){setLetterToForm(data.document);currentLetterVersion=version;openLetterMode('editor');}
+      if(kind==='itinerary'){setItineraryToForm(data.document);currentItineraryVersion=version;openItineraryMode('editor');}
+      const element=document.getElementById({invoice:'invoiceEditor',letter:'letterEditor',itinerary:'itineraryEditor'}[kind]);
+      A1Drafts.applyRaw(element,data.raw);
+      ({invoice:refreshInvoicePreview,letter:refreshLetterPreview,itinerary:refreshItineraryPreview}[kind])();
+      bindDocumentDraft(kind);showSection(section);
+    });
 
     function collectInvoiceFromForm(){
       const invoice = {
@@ -3528,6 +3556,7 @@ function createBtn(label, url, isCustom=true){
     async function saveInvoice(){
       if(invoiceSaveInFlight)return;
       const invoice = collectInvoiceFromForm();
+      const draftTicket=window.A1Drafts?.ticket('invoice');
       const items = loadInvoices();
       const duplicateNumber = items.find(item => item.number === invoice.number && item.id !== invoice.id);
       if (!invoice.autoNumber && duplicateNumber){
@@ -3555,6 +3584,7 @@ function createBtn(label, url, isCustom=true){
       try {
         const saved=await A1Data.save(invoice,presets,currentInvoiceVersion);
         savedToCloud=true;
+        window.A1Drafts?.saved(draftTicket);
         if(currentInvoiceId!==invoice.id){refreshCloudViews();alert('Invoice #'+saved.number+' saved to Supabase.');return;}
         currentInvoiceAutoNumber=false;refreshInvoiceNumberPreview();currentInvoiceSnapshot=JSON.parse(JSON.stringify(saved));
         setFieldValue('invNumber',saved.number);
@@ -3563,6 +3593,7 @@ function createBtn(label, url, isCustom=true){
         if (currentImportConflictHash) { await A1Data.resolveConflict(currentImportConflictHash, invoice.id); currentImportConflictHash = null; }
         currentInvoiceId = invoice.id;
         refreshCloudViews(); refreshInvoicePreview();
+        window.A1Drafts?.baseline('invoice',currentInvoiceVersion);
         alert('Invoice saved to Supabase.');
       } catch(error) { alert((savedToCloud ? 'Invoice saved, but import review could not be completed: ' : 'Invoice was not saved: ') + error.message); }
       finally{invoiceSaveInFlight=false;}
@@ -3683,6 +3714,7 @@ function createBtn(label, url, isCustom=true){
       invoice.id = 'inv-' + crypto.randomUUID();
       invoice.number = ''; invoice.autoNumber = true; invoice.numberAssignedByDB = false; invoice.origin = 'a1';
       invoice.savedName = '';
+      window.A1Drafts?.detach('invoice');
       currentInvoiceId = null;
       currentInvoiceSavedName = '';
       setInvoiceToForm(invoice);
@@ -3756,6 +3788,7 @@ function createBtn(label, url, isCustom=true){
     }
 
     function setLetterToForm(letter){
+      window.A1Drafts?.before('letter');
       const picker=document.getElementById('letterContactPicker');if(picker)picker.value='';
       if (letter.id !== currentLetterId) currentLetterVersion = A1Data.version('letter', letter.id);
       currentLetterId = letter.id || null;
@@ -3767,9 +3800,11 @@ function createBtn(label, url, isCustom=true){
       setLetterField('letterSubject', letter.subject);
       setLetterField('letterBody', letter.body);
       refreshLetterPreview();
+      bindDocumentDraft('letter');
     }
 
     function startNewLetter(){
+      window.A1Drafts?.detach('letter');
       currentLetterId = null;
       currentLetterSavedName = '';
       setLetterToForm(letterBase());
@@ -3791,10 +3826,14 @@ function createBtn(label, url, isCustom=true){
 
     async function saveLetter(){
       const document = collectLetterFromForm();
+      const draftTicket=window.A1Drafts?.ticket('letter');
       try {
         await A1Data.saveDocument('letter', document, currentLetterVersion);
+        window.A1Drafts?.saved(draftTicket);
+        if(currentLetterId!==document.id){renderLetterHistory();alert('Letter saved to Supabase.');return;}
         currentLetterVersion = A1Data.version('letter', document.id);
         currentLetterId = document.id;
+        window.A1Drafts?.baseline('letter',currentLetterVersion);
         refreshLetterPreview(); renderLetterHistory();
         alert('Letter saved to Supabase.');
       } catch(error) { alert('Letter was not saved: ' + error.message); }
@@ -4216,6 +4255,7 @@ function createBtn(label, url, isCustom=true){
     }
 
     function setItineraryToForm(itinerary){
+      window.A1Drafts?.before('itinerary');
       ['itineraryTalentPicker','itineraryContactPicker'].forEach(id=>{const picker=document.getElementById(id);if(picker)picker.value='';});
       if (itinerary.id !== currentItineraryId) currentItineraryVersion = A1Data.version('itinerary', itinerary.id);
       itinerary = normalizeItinerary(itinerary);
@@ -4234,9 +4274,11 @@ function createBtn(label, url, isCustom=true){
       renderRentalCars(itinerary.rentalCars);
       renderFlightDetails(itinerary.flightDetails);
       refreshItineraryPreview();
+      bindDocumentDraft('itinerary');
     }
 
     function startNewItinerary(){
+      window.A1Drafts?.detach('itinerary');
       currentItineraryId = null;
       currentItinerarySavedName = '';
       setItineraryToForm(itineraryBase());
@@ -4327,10 +4369,14 @@ function createBtn(label, url, isCustom=true){
 
     async function saveItinerary(){
       const document = collectItineraryFromForm();
+      const draftTicket=window.A1Drafts?.ticket('itinerary');
       try {
         await A1Data.saveDocument('itinerary', document, currentItineraryVersion);
+        window.A1Drafts?.saved(draftTicket);
+        if(currentItineraryId!==document.id){renderItineraryHistory();alert('Itinerary saved to Supabase.');return;}
         currentItineraryVersion = A1Data.version('itinerary', document.id);
         currentItineraryId = document.id;
+        window.A1Drafts?.baseline('itinerary',currentItineraryVersion);
         refreshItineraryPreview(); renderItineraryHistory();
         alert('Itinerary saved to Supabase.');
       } catch(error) { alert('Itinerary was not saved: ' + error.message); }

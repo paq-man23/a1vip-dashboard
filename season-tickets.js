@@ -1,4 +1,4 @@
-/* Internal season-ticket holder directory. Records are persisted in Supabase, never localStorage. */
+/* Internal season-ticket holder directory. Saved records are persisted in Supabase; recovery copies are browser-local. */
 (function(root){
  const fields=[['holderName','Holder name','text',true],['company','Company'],['email','Email','email'],['phone','Phone','tel'],['preferredContact','Preferred contact',['','Email','Phone','Text']],['venue','Venue / arena','text',true],['team','Team / artist'],['event','Event / series'],['city','City'],['state','State / region'],['season','Season / year'],['ticketType','Ticket type',['Standard','Premium','Suite','Parking']],['section','Section / suite'],['row','Row'],['seats','Seat numbers'],['quantity','Number of tickets','number'],['status','Willingness to sell',['Ask first','Open to offers','Not selling','Archived']],['lastContact','Last contacted','date'],['nextFollowUp','Next follow-up','date'],['notes','Notes','textarea']];
  const normalize=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
@@ -37,7 +37,7 @@
   const pager=el('div',undefined,'season-pager');pager.id='seasonPages';shell.append(pager);target.append(shell);
  }
  async function open(){
-  if(!allowed()||saving||!mayLeave())return;dirty=false;loading=true;const token=++epoch;owner=A1Data.account()?.email;build();$('seasonMessage').textContent='Loading ticket holders…';
+  if(!allowed()||saving||!mayLeave())return;root.A1Drafts?.detach('season');dirty=false;loading=true;const token=++epoch;owner=A1Data.account()?.email;build();$('seasonMessage').textContent='Loading ticket holders…';
   try{const result=await A1Data.fetchSeasonHolders();if(!current(token))return;rows=result;render();$('seasonMessage').textContent='Shared ticket-holder directory · Saved to your dashboard.';}
   catch(e){if(current(token))$('seasonMessage').textContent='Could not load ticket holders: '+e.message;}finally{if(current(token))loading=false;}
  }
@@ -61,7 +61,7 @@
   const label=el('label','Rows per page'),select=el('select');select.setAttribute('aria-label','Season ticket rows per page');for(const n of [10,25,50,100])select.append(new Option(String(n),String(n)));select.value=String(size);select.onchange=()=>{size=Number(select.value);page=1;render();};label.append(select);pager.append(label);
  }
  function edit(record){
-  if(!allowed()||loading||saving||!mayLeave())return;dirty=false;const token=epoch;const original=record?.document||{status:'Ask first',ticketType:'Standard'},id=record?.id||crypto.randomUUID(),version=record?.version||0;
+  if(!allowed()||loading||saving||!mayLeave())return;root.A1Drafts?.before('season');dirty=false;const token=epoch;const original=record?.document||{status:'Ask first',ticketType:'Standard'},id=record?.id||crypto.randomUUID(),version=record?.version||0;
   $('seasonHolderDialog')?.remove();const dialog=el('dialog',undefined,'season-dialog');dialog.id='seasonHolderDialog';dialog.setAttribute('aria-labelledby','seasonHolderTitle');
   const heading=el('div',undefined,'season-dialog-heading'),title=el('h2',record?'Edit ticket holder':'Add ticket holder');title.id='seasonHolderTitle';heading.append(title,button('×',()=>{if(!saving&&mayLeave()){dirty=false;dialog.close();}}));heading.lastChild.setAttribute('aria-label','Close holder form');dialog.append(heading,el('p','One entry per ticket holding. Add another entry for a different venue, season, or seat location.','season-muted'));
   const form=el('form',undefined,'season-form');form.id='seasonHolderForm';
@@ -75,11 +75,14 @@
   form.oninput=()=>{dirty=true;};dialog.addEventListener('cancel',event=>{if(saving||!mayLeave())event.preventDefault();else dirty=false;});
   form.onsubmit=async event=>{
    event.preventDefault();if(saving||!current(token)||!form.reportValidity())return;
+   const draftTicket=root.A1Drafts?.ticket('season');
    try{const values=validate(Object.fromEntries(fields.map(([key])=>[key,form.elements.namedItem(key).value.trim()])));saving=true;save.disabled=true;message.textContent='Saving…';
-    const result=await A1Data.saveSeasonHolder(id,values,version);if(!current(token))return;rows=[...rows.filter(r=>r.id!==id),result];dirty=false;dialog.close();render();$('seasonMessage').textContent='Ticket holder saved.';
+    const result=await A1Data.saveSeasonHolder(id,values,version);if(!current(token))return;rows=[...rows.filter(r=>r.id!==id),result];root.A1Drafts?.saved(draftTicket);root.A1Drafts?.detach('season');dirty=false;dialog.close();render();$('seasonMessage').textContent='Ticket holder saved.';
    }catch(e){if(current(token))message.textContent='Could not save: '+e.message;}finally{if(current(token)){saving=false;save.disabled=false;}}
   };
+  root.A1Drafts?.bind('season',{element:form,recordId:id,section:'seasonTickets',version,read:()=>({id,document:Object.fromEntries(fields.map(([key])=>[key,form.elements.namedItem(key).value]))}),label:data=>'Ticket holder: '+(data.document.holderName||'Untitled')});
   dialog.showModal();form.elements.namedItem('holderName').focus();
  }
+ root.A1Drafts?.register('season',async(data,version)=>{const identity=A1Data.account()?.id;showSection('seasonTickets',{recovery:true});await open();if(identity!==A1Data.account()?.id)return;edit({id:data.id,document:data.document,version});dirty=true;});
  root.A1SeasonTickets={open,clear,filter,validate};root.addEventListener('a1-signed-out',clear);root.addEventListener('a1-access-changed',()=>{const visible=$('seasonTickets')?.style.display==='block';clear();if(visible&&allowed())open();});
 })(typeof window==='undefined'?globalThis:window);

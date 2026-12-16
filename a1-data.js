@@ -432,6 +432,17 @@
       if(result.data?.error)throw new Error(result.data.error);
       return result.data;
     },
+    loadDrafts:async()=>{
+      requireReady();const identity=user.id,epoch=dataEpoch;
+      const rows=await readPages('a1_recovery_drafts','id,user_id,kind,section,label,payload,base_version,revision,deleted,updated_at,source_id,source_revision',['user_id',identity],['id']);
+      if(identity!==user?.id||epoch!==dataEpoch)throw new Error('Session changed.');return copy(rows);
+    },
+    saveDraft:async row=>{
+      const c=requireReady(),identity=user.id,epoch=dataEpoch;
+      const result=await c.rpc('a1_save_recovery_draft',{p_id:row.id,p_draft:{kind:row.kind,label:row.label,data:row.data,version:row.version,deleted:!!row.deleted,source:row.source||null},p_expected_revision:row.cloudRevision||0});
+      if(identity!==user?.id||epoch!==dataEpoch)throw new Error('Session changed.');
+      if(result.error){const error=new Error('Draft could not sync.');error.conflict=result.error.code==='40001';throw error;}return copy(result.data);
+    },
     previewDocumentNumber:async type=>check(await requireReady().rpc('a1_preview_document_number',{p_type:type})),
     cancelRestore:()=>{window.A1Activity?.stop();clear();},
     loadSection, canAccess, refreshAccess, linkBlocked, blockedLinks:()=>copy(accountAccess.blocked_links),
@@ -459,6 +470,7 @@
     documents: kind => { validKind(kind); return copy(documents[kind]); },
     conflicts: () => copy(conflicts),
     logout: async (reason = 'logout') => {
+      window.dispatchEvent(new Event('a1-before-sign-out'));
       const c=connect();
       try { await window.A1Activity?.finishSite?.(); if(user&&!recoveryUserId) await c.rpc('a1_activity_session',{p_action:reason==='idle'?'idle':'logout'}); }
       finally {
@@ -474,7 +486,7 @@
       if(!user||!ready||recoveryUserId)return null;
       const email=user.email||'';
       const alias=Object.entries(window.A1_SUPABASE_CONFIG?.adminAliases||{}).find(([,address])=>String(address).toLowerCase()===email.toLowerCase());
-      return {username:alias?.[0]||accountAccess.username||'',name:alias?.[0]||accountAccess.display_name||user.user_metadata?.display_name||user.user_metadata?.full_name||email,email};
+      return {id:user.id,username:alias?.[0]||accountAccess.username||'',name:alias?.[0]||accountAccess.display_name||user.user_metadata?.display_name||user.user_metadata?.full_name||email,email};
     },
     authenticated: () => !!user && ready && !recoveryUserId
   };

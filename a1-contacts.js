@@ -15,9 +15,10 @@
   const el=(tag,value)=>{const n=document.createElement(tag);if(value!==undefined)n.textContent=value;return n;};
   function contacts(){return A1Data.contacts();}
   function mayLeave(state){return !state.form?.dataset.dirty||confirm('Discard unsaved changes to this contact card?');}
-  function open(kind,contact,force=false){
+  function open(kind,contact,force=false,draft=null){
     const state=states[kind];if(!force&&!mayLeave(state))return;
-    state.original=JSON.parse(JSON.stringify(contact));state.version=A1Data.contactVersion(kind,contact.id);const loadedVersion=state.version;state.selected=contact.id;
+    root.A1Drafts?.before(kind);
+    state.original=JSON.parse(JSON.stringify(contact));state.version=draft?draft.version:A1Data.contactVersion(kind,contact.id);const loadedVersion=state.version;state.selected=contact.id;
     const wrap=$(kind+'ContactCard');if(!wrap)return;wrap.replaceChildren();
     const top=el('div');top.className='rolodex-card-heading';const photo=el('div');photo.className='rolodex-portrait';photo.append(el('span',text(contact.firstName||contact.displayName).slice(0,1).toUpperCase()));
     const image=el('img');image.alt='Contact photo';image.hidden=true;image.onerror=()=>{image.hidden=true;};photo.append(image);top.append(photo);
@@ -28,7 +29,7 @@
     if(contact.photoPath)A1Data.contactPhotoUrl(contact.photoPath).then(url=>{if(url&&wrap.contains(image)){image.src=url;image.hidden=false;}}).catch(()=>{photo.title='Photo could not load. Refresh this card to retry.';});
     const form=el('form');form.className='rolodex-form';state.form=form;
     for(const [key,label] of fields){
-      const lab=el('label',label);const input=el(['address','notes'].includes(key)?'textarea':'input');input.name=key;input.value=text(contact[key]);
+      const lab=el('label',label);const input=el(['address','notes'].includes(key)?'textarea':'input');input.name=key;input.value=text(draft?draft.values[key]:contact[key]);
       if(key==='email')input.type='email';else if(key==='phone'||key==='phone2')input.type='tel';else input.type='text';
       input.maxLength=key==='notes'?10000:2000;if(key==='displayName')input.required=true;
       if(['address','notes'].includes(key))lab.className='rolodex-wide';lab.append(input);form.append(lab);
@@ -46,7 +47,7 @@
       catch(error){status.textContent=error.message;file.value='';}
     });
     form.addEventListener('submit',async event=>{
-      event.preventDefault();if(save.disabled||!form.reportValidity())return;save.disabled=true;status.textContent='Saving contact…';let uploaded='';
+      event.preventDefault();if(save.disabled||!form.reportValidity())return;const draftTicket=root.A1Drafts?.ticket(kind);save.disabled=true;status.textContent='Saving contact…';let uploaded='';
       try{
         const values={};for(const [key] of fields)values[key]=form.elements.namedItem(key).value;
         if(values.firstName||values.lastName){const derived=[values.firstName.trim(),values.lastName.trim()].filter(Boolean).join(' ');if(values.name===text(contact.name))values.name=derived;}
@@ -55,12 +56,15 @@
         else if(remove.checked)changes.photoPath='';
         if(!Object.keys(changes).length){status.textContent='No changes to save.';return;}
         const saved=await A1Data.saveContact(kind,contact.id,changes,loadedVersion);
-        form.dataset.dirty='';if(state.form===form){open(kind,saved,true);$(kind+'ContactCard').querySelector('[role="status"]').textContent='Contact saved to Supabase.';}
+        root.A1Drafts?.saved(draftTicket);
+        form.dataset.dirty='';root.A1Drafts?.detach(kind);if(state.form===form){open(kind,saved,true);$(kind+'ContactCard').querySelector('[role="status"]').textContent='Contact saved to Supabase.';}
         directory(kind);A1SkyboxUI.populatePickers();
         if(contact.photoPath&&changes.photoPath!==undefined&&contact.photoPath!==changes.photoPath)A1Data.removeContactPhoto(contact.photoPath).catch(()=>{});
       }catch(error){if(uploaded)A1Data.removeContactPhoto(uploaded).catch(()=>{});status.textContent='Contact was not saved: '+error.message;}
       finally{save.disabled=false;}
     });wrap.append(form);
+    if(draft)form.dataset.dirty='true';
+    root.A1Drafts?.bind(kind,{element:form,recordId:contact.id,section:kind==='customer'?'customers':'vendors',version:loadedVersion,read:()=>({original:contact,values:Object.fromEntries(fields.map(([key])=>[key,form.elements.namedItem(key).value]))}),label:data=>(kind==='customer'?'Customer':'Vendor')+': '+(data.values.displayName||data.values.company||'Untitled')});
   }
   async function preparePhoto(file){
     if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024)throw new Error('Choose a JPG, PNG, or WebP photo up to 10 MB.');
@@ -106,5 +110,7 @@
   function clear(){for(const kind of ['customer','vendor']){states[kind]={letter:'',page:0};$(kind+'Directory')?.replaceChildren();}}
   const api={fields,sortName,initial,filter,patch,directory,search,open,add,preparePhoto,clear};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
-  else {root.A1Contacts=api;root.addEventListener('a1-signed-out',clear);}
+  else {root.A1Contacts=api;root.addEventListener('a1-signed-out',clear);
+    for(const kind of ['customer','vendor'])root.A1Drafts?.register(kind,(data,version)=>{showSection(kind==='customer'?'customers':'vendors');open(kind,data.original,true,{values:data.values,version});});
+  }
 })(typeof window!=='undefined'?window:globalThis);
