@@ -112,3 +112,18 @@ test('successfully saving a restored draft closes both its working copy and unch
  const db=new Map(),a=ui(),b=ui();connectCloud(a,db);connectCloud(b,db);a.bind();a.input.value='Ready';a.w.A1Drafts.flush();await a.w.A1Drafts.sync();
  await b.w.A1Drafts.refresh(true);b.click('Restore');await settle();await b.w.A1Drafts.sync();const token=b.w.A1Drafts.ticket('invoice');b.w.A1Drafts.saved(token);await b.w.A1Drafts.sync();assert.equal([...db.values()].filter(r=>!r.deleted).length,0);a.w.close();b.w.close();
 });
+test('Invoices & POs shows a dedicated Drafts view with a useful empty state and only invoice/PO copies',async()=>{
+ const f=ui(),w=f.w;w.document.body.insertAdjacentHTML('beforeend','<button id="invoiceDraftsButton">Drafts</button><div id="invoiceDraftsList"></div>');w.A1Drafts.render();assert.match(w.document.getElementById('invoiceDraftsList').textContent,/No invoice or PO drafts/);assert.equal(w.document.getElementById('invoiceDraftsButton').textContent,'Drafts (0)');
+ f.bind();f.input.value='Invoice for review';w.A1Drafts.flush();const row=f.rows()[0],letter={...row,id:w.crypto.randomUUID(),kind:'letter',section:'formLetter',label:'Form letter only'};w.A1Drafts.register('letter',()=>{});w.localStorage.setItem('a1vip-draft-v1:jv:'+letter.id,JSON.stringify(letter));w.A1Drafts.render();
+ const panel=w.document.getElementById('invoiceDraftsList');assert.match(panel.textContent,/Invoice for review/);assert.doesNotMatch(panel.textContent,/Form letter only/);assert.equal(w.document.getElementById('invoiceDraftsButton').textContent,'Drafts (1)');panel.querySelector('button').click();await settle();assert.equal(f.restored().data.value,'Invoice for review');w.close();
+});
+test('document draft binding waits for an initialized stable document ID',()=>{
+ const f=ui(),w=f.w,html=fs.readFileSync('index.html','utf8');let calls=0;
+ w.A1Drafts.bind=()=>calls++;Object.assign(w,{currentInvoiceId:null,currentLetterId:null,currentItineraryId:null});
+ const script=html.slice(html.indexOf('    function bindDocumentDraft(kind){'),html.indexOf("    for(const kind of ['invoice','letter','itinerary'])window.A1Drafts"));w.eval(script);for(const kind of ['invoice','letter','itinerary'])w.bindDocumentDraft(kind);assert.equal(calls,0);f.w.close();
+});
+test('delayed dashboard link initialization cannot reset an invoice that is already being edited',async()=>{
+ const f=ui(),w=f.w,html=fs.readFileSync('index.html','utf8');let finish,resets=0;const remote=new Promise(resolve=>finish=resolve);
+ Object.assign(w,{authReady:Promise.resolve(),seedDOM(){},loadState:()=>({}),fetchRemoteConfig:()=>remote,fingerprint:async()=>'',receivedLayout:()=>({}),saveState(){},applyState(){},setThemeColor(){},setInterval(){},refreshFromRemoteIfChanged(){},bindInvoiceFieldListeners(){},bindLetterFieldListeners(){},bindItineraryFieldListeners(){},refreshInvoiceDatalists(){},startNewInvoice(){resets++;f.input.value='';},startNewLetter(){resets++;},startNewItinerary(){resets++;},openInvoiceMode(){}});w.A1Data.isAdmin=()=>false;
+ const script=html.slice(html.indexOf('    async function init(){'),html.indexOf('    async function syncRemote('));w.eval(script);const pending=w.init();await settle();f.input.value='Work entered while links load';finish({});await pending;assert.equal(f.input.value,'Work entered while links load');assert.equal(resets,0);w.close();
+});
