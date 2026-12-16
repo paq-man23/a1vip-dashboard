@@ -7,7 +7,7 @@ for (const [kind, label] of [['letter','Letter'],['itinerary','Itinerary']]) {
     const html = fs.readFileSync('index.html','utf8');
     const script = html.slice(html.indexOf('    async function save' + label + '(){'),html.indexOf('    function export' + label + 'File'));
     const alerts = [], calls = [];
-    const context = { alert: text => alerts.push(text), A1Data: {
+    const context = { window:{}, alert: text => alerts.push(text), A1Data: {
       saveDocument: async (...args) => { calls.push(args); throw new Error('Cloud save failed'); }, version: () => 5
     } };
     context['current' + label + 'Id'] = 'old-editor';
@@ -33,4 +33,10 @@ test('renaming a letter advances a matching editor version without blessing an o
     vm.runInNewContext(script,context); await context.renameLetter('letter-a');
     assert.equal(context.currentLetterVersion,baseVersion===2 ? 3 : 1);
   }
+});
+for(const [kind,label] of [['letter','Letter'],['itinerary','Itinerary']])test(label+' delayed save cannot replace the ID or version of a newly opened draft',async()=>{
+ const html=fs.readFileSync('index.html','utf8'),script=html.slice(html.indexOf('    async function save'+label+'(){'),html.indexOf('    function export'+label+'File'));
+ let finish;const pending=new Promise(resolve=>finish=resolve),context={window:{},alert(){},A1Data:{saveDocument:()=>pending,version:()=>8}};
+ context['current'+label+'Id']='original';context['current'+label+'Version']=7;context['collect'+label+'FromForm']=()=>({id:'original'});context['render'+label+'History']=()=>{};context['refresh'+label+'Preview']=()=>{};
+ vm.runInNewContext(script,context);const request=context['save'+label]();context['current'+label+'Id']='new-draft';context['current'+label+'Version']=null;finish();await request;assert.equal(context['current'+label+'Id'],'new-draft');assert.equal(context['current'+label+'Version'],null);
 });

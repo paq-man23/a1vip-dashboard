@@ -330,3 +330,11 @@ body .copilot-panel .copilot-header>div{order:-2}
 #seatSniper details { margin:20px 0; }
 #seatSniper summary, #skyboxConnectionPanel summary { cursor:pointer; padding:10px 0; font-weight:600; }
 #skyboxApiProgress { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:12px; }
+
+/* Browser-local recovery copies, separate from saved documents. */
+.draft-recovery{margin:12px 20px;padding:14px 18px;border:1px solid #475569;border-radius:12px;background:#111827;color:#e2e8f0;font-size:1rem}
+.draft-recovery[hidden]{display:none!important}.a1-locked .draft-recovery{display:none!important}
+.draft-recovery summary{cursor:pointer;font-weight:600}.draft-recovery p{color:#cbd5e1;max-width:80ch}
+.draft-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 0;border-top:1px solid #334155}.draft-row span{flex:1 1 260px;overflow-wrap:anywhere}
+.draft-status{font-size:.9rem;color:#cbd5e1;grid-column:1/-1;margin:8px 0 14px}
+@media(max-width:600px){.draft-recovery{margin:10px;padding:12px}.draft-row span{flex-basis:100%}}
