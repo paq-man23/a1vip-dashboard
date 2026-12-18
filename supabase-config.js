@@ -1,5 +1,7 @@
 // Public browser configuration only. Never put a service_role/secret key here.
 window.A1_SUPABASE_CONFIG = {
+  // Temporary connection maintenance. Set false and publish to reopen entry.
+  maintenanceEnabled: true,
   url: 'https://oncyuklfjtshfdayonoi.supabase.co',
   passwordResetRedirect: 'https://a1dash.a1eei.com/reset-password.html',
   adminAliases: {

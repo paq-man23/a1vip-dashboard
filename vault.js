@@ -2,6 +2,7 @@
    secret caching, automatic filling, or secrets in URLs. */
 (() => {
  'use strict';
+ if(window.A1_SUPABASE_CONFIG?.maintenanceEnabled===true)return;
  if(window.top!==window.self){document.body.replaceChildren();return;}
  const $=id=>document.getElementById(id),config=window.A1_SUPABASE_CONFIG;
  const client=window.supabase.createClient(config.url,config.publishableKey,{auth:{autoRefreshToken:false,detectSessionInUrl:false}});

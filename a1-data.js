@@ -37,7 +37,9 @@
       throw error;
     } finally { clearTimeout(timer); externalSignal?.removeEventListener('abort', onAbort); }
   }
+  function assertEntryOpen(){if(window.A1_SUPABASE_CONFIG?.maintenanceEnabled===true)throw new Error('Sign-in temporarily paused. Please try again later.');}
   function connect() {
+    assertEntryOpen();
     if (client) return client;
     const config = window.A1_SUPABASE_CONFIG || {};
     if (!config.url || !config.publishableKey) {
@@ -53,6 +55,7 @@
   }
   function clear() { resetSharedData(); user = null; ready = false; admin=false; }
   function requireReady() {
+    assertEntryOpen();
     if(window.A1Activity?.expired())throw new Error('Session ended after inactivity. Sign in again.');
     if (!user || !ready || recoveryUserId) throw new Error('Sign in and load Supabase invoices before saving.');
     return client;
