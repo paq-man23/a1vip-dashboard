@@ -1,0 +1,618 @@
+{
+  "source": "existing-public-dashboard",
+  "sourceCommit": "65076413cee5963d2a56ff9fa0e85d24bc0e1384",
+  "categories": [
+    {
+      "key": "main",
+      "title": "Main Links",
+      "links": [
+        {
+          "label": "A1 commercial voice",
+          "url": "https://www.youtube.com/watch"
+        },
+        {
+          "label": "A1 How itall began Interview LD",
+          "url": "https://www.youtube.com/watch"
+        },
+        {
+          "label": "A1 Square app",
+          "url": "https://app.squareup.com/login"
+        },
+        {
+          "label": "allegiant.com",
+          "url": "https://www.allegiant.com/"
+        },
+        {
+          "label": "allegiantair.com",
+          "url": "https://www.allegiantair.com/"
+        },
+        {
+          "label": "Amerant Bank  Suite Catering",
+          "url": "https://suites.cheqplease.com/"
+        },
+        {
+          "label": "apollogroup.tv",
+          "url": "https://portal.apollogroup.tv/Apps"
+        },
+        {
+          "label": "Audience Rewards",
+          "url": "https://www.audiencerewards.com/"
+        },
+        {
+          "label": "Braintree",
+          "url": "https://www.braintreegateway.com/login"
+        },
+        {
+          "label": "Bridgestone arean Catering for Suite",
+          "url": "https://suiteeats.com/"
+        },
+        {
+          "label": "Charity buzz",
+          "url": "https://www.charitybuzz.com/"
+        },
+        {
+          "label": "Charity Buzz Portal",
+          "url": "https://intake.charitybuzz.com/submissions"
+        },
+        {
+          "label": "Chase Gets You In Lounge",
+          "url": "https://chasegetsyoucloser.com/login/"
+        },
+        {
+          "label": "Chase Members Exclusive events",
+          "url": "https://www.unitedcardevents.com/past-events"
+        },
+        {
+          "label": "chase.com",
+          "url": "https://chase.com/"
+        },
+        {
+          "label": "chat GPT",
+          "url": "https://chatgpt.com/"
+        },
+        {
+          "label": "citientertainment.com",
+          "url": "https://www.citientertainment.com/"
+        },
+        {
+          "label": "Clover Go A1",
+          "url": "https://www.clover.com/login"
+        },
+        {
+          "label": "Core Ticketevolution",
+          "url": "https://core.ticketevolution.com/"
+        },
+        {
+          "label": "craigslist.com",
+          "url": "https://craigslist.com/"
+        },
+        {
+          "label": "criterionticketing.com",
+          "url": "https://criterionticketing.com/"
+        },
+        {
+          "label": "E43C Videos",
+          "url": "https://www.youtube.com/@experiences4causes997"
+        },
+        {
+          "label": "ebay.com",
+          "url": "https://ebay.com/"
+        },
+        {
+          "label": "eMail Account JAW",
+          "url": "https://outlook.office.com/"
+        },
+        {
+          "label": "email Account ROCKJOCK",
+          "url": "https://outlook.office365.com/mail/"
+        },
+        {
+          "label": "faranofineart.com",
+          "url": "https://faranofineart.com/"
+        },
+        {
+          "label": "FedEx",
+          "url": "https://www.fedex.com/secure-login/en-us/"
+        },
+        {
+          "label": "Fifa World Cup",
+          "url": "https://fifa.vipfanportal.com/bookmarks/all.stadium.maps.0283"
+        },
+        {
+          "label": "fifaworldcup26.shop.fifa.com",
+          "url": "https://fifaworldcup26.shop.fifa.com/account/file"
+        },
+        {
+          "label": "founderscard.com",
+          "url": "https://founderscard.com/inquiry_new/bingfc"
+        },
+        {
+          "label": "fpl.com",
+          "url": "https://www.fpl.com/fpl-app/my-account/account-summary/account-settings/account-information"
+        },
+        {
+          "label": "fwc26-resale-usd.tickets.fifa.com",
+          "url": "https://fwc26-resale-usd.tickets.fifa.com/account/tickets"
+        },
+        {
+          "label": "Gametime Portal",
+          "url": "https://portal.gametime.co/login"
+        },
+        {
+          "label": "gametime.com",
+          "url": "https://gametime.com/"
+        },
+        {
+          "label": "governorsballmusicfestival.com",
+          "url": "https://www.governorsballmusicfestival.com/tickets"
+        },
+        {
+          "label": "hertzbusinessrewards.performnet.com",
+          "url": "https://hertzbusinessrewards.performnet.com/hertzbusinessrewards/homePage.do"
+        },
+        {
+          "label": "intake.charitybuzz.com",
+          "url": "https://intake.charitybuzz.com/submissions"
+        },
+        {
+          "label": "Jelly Cat Dinner",
+          "url": "https://fareharbor.com/embeds/book/faoschwarz/items/592655/calendar/2026/01/"
+        },
+        {
+          "label": "jetblue.com",
+          "url": "https://www.jetblue.com/"
+        },
+        {
+          "label": "Justyn Ferano Art",
+          "url": "https://faranofineart.com/"
+        },
+        {
+          "label": "leapevents.com",
+          "url": "https://leapevents.com/"
+        },
+        {
+          "label": "Livenation account",
+          "url": "https://am.ticketmaster.com/lnconcerts/my-events"
+        },
+        {
+          "label": "M&T Rewards",
+          "url": "https://rewards.mtb.com/welcome.htm"
+        },
+        {
+          "label": "MSG Ticket site",
+          "url": "https://am.ticketmaster.com/msg/"
+        },
+        {
+          "label": "northwellatjonesbeachtheater.com",
+          "url": "https://www.northwellatjonesbeachtheater.com/shows"
+        },
+        {
+          "label": "opentable.com",
+          "url": "https://www.opentable.com/"
+        },
+        {
+          "label": "paypal.com A1 VIP",
+          "url": "https://www.paypal.com/mep/unifiedtransactions/"
+        },
+        {
+          "label": "playoffpremium.com",
+          "url": "https://playoffpremium.com/"
+        },
+        {
+          "label": "Pollstar",
+          "url": "https://www.pollstar.com/login"
+        },
+        {
+          "label": "Presale",
+          "url": "https://www.presalepasswordinfo.com/members/checkuser.php"
+        },
+        {
+          "label": "prestigexperiences.com Europe",
+          "url": "https://prestigexperiences.com/all-tickets"
+        },
+        {
+          "label": "Quint",
+          "url": "https://quint.co/"
+        },
+        {
+          "label": "Rate Your Seats",
+          "url": "https://www.rateyourseats.com/"
+        },
+        {
+          "label": "reachpro.com",
+          "url": "https://reachpro.com/"
+        },
+        {
+          "label": "rockjockcollectibles.com",
+          "url": "https://rockjockcollectibles.com/"
+        },
+        {
+          "label": "SeatGeek",
+          "url": "https://seatgeek.com/"
+        },
+        {
+          "label": "Seatgeek Portal",
+          "url": "https://sellers.seatgeek.com/orders"
+        },
+        {
+          "label": "Skybox",
+          "url": "https://skybox.vividseats.com/inventory"
+        },
+        {
+          "label": "StubHub",
+          "url": "https://www.stubhub.com/"
+        },
+        {
+          "label": "Ticket Utils",
+          "url": "https://app.ticketutils.com/POS/DashBoard"
+        },
+        {
+          "label": "TicketFlipping",
+          "url": "https://ticketflipping.com/ticketflipping-toolbox/"
+        },
+        {
+          "label": "Ticketnetwork POS NEXT",
+          "url": "https://posnext.ticketnetwork.com/"
+        },
+        {
+          "label": "tickpick.com",
+          "url": "https://www.tickpick.com/"
+        },
+        {
+          "label": "TM RESALE (Support)",
+          "url": "https://www.tmclientsupportportal.com/"
+        },
+        {
+          "label": "Trade Desk Web Version",
+          "url": "https://tradedesk.ticketmaster.com/"
+        },
+        {
+          "label": "universalorlando.com",
+          "url": "https://www.universalorlando.com/web/en/us/hotels-tickets-packages/summer-of-savings"
+        },
+        {
+          "label": "US Open tennis Seasons",
+          "url": "https://am.ticketmaster.com/usopentennis/my-events/16114"
+        },
+        {
+          "label": "US Open Tennis VIP",
+          "url": "https://www.gofevo.com/sign-in-m"
+        },
+        {
+          "label": "USOpen VIP Tix",
+          "url": "https://www.gofevo.com/group/2026overlook7"
+        },
+        {
+          "label": "usps Business account",
+          "url": "https://reg.usps.com/entreg/LoginAction_input"
+        },
+        {
+          "label": "viagogo.com",
+          "url": "https://www.viagogo.com/"
+        },
+        {
+          "label": "Victory Live",
+          "url": "https://www.victorylive.com/"
+        },
+        {
+          "label": "Vista Print",
+          "url": "https://www.vistaprint.com/my-account/design/projects"
+        }
+      ]
+    },
+    {
+      "key": "accounts",
+      "title": "Ticket Accounts",
+      "links": [
+        {
+          "label": "Auburn",
+          "url": "https://auburntigers.evenue.net/myaccount/receive/YYZePTg1shTyRky3UeoBzXVH7czFfAVX/details"
+        },
+        {
+          "label": "AXS",
+          "url": "https://www.axs.com/"
+        },
+        {
+          "label": "Broadway Box Discounts",
+          "url": "https://www.broadwaybox.com/"
+        },
+        {
+          "label": "Broadwaydirect",
+          "url": "https://tickets.broadwaydirect.com/shop/account/login"
+        },
+        {
+          "label": "College Football Playoff Tickets",
+          "url": "https://playoffpremium.com/"
+        },
+        {
+          "label": "disneyworld.disney.go.com VIP",
+          "url": "https://disneyworld.disney.go.com/events-tours/private-vip-tours/"
+        },
+        {
+          "label": "Dolphins",
+          "url": "https://am.ticketmaster.com/dolphins/my-events"
+        },
+        {
+          "label": "Fifa World Cup",
+          "url": "https://fifa.vipfanportal.com/bookmarks/all.stadium.maps.0283"
+        },
+        {
+          "label": "Jelly Cat Dinner",
+          "url": "https://fareharbor.com/embeds/book/faoschwarz/items/592655/calendar/2026/01/"
+        },
+        {
+          "label": "LA Lakers account",
+          "url": "https://am.ticketmaster.com/lakers/my-events/8807"
+        },
+        {
+          "label": "Livenation account",
+          "url": "https://am.ticketmaster.com/lnconcerts/my-events"
+        },
+        {
+          "label": "Metlife",
+          "url": "https://auth.ticketmaster.com/as/authorization.oauth2"
+        },
+        {
+          "label": "MLB.com",
+          "url": "https://www.mlb.com/login"
+        },
+        {
+          "label": "MSG",
+          "url": "https://am.ticketmaster.com/msg/en/my-events/67849"
+        },
+        {
+          "label": "MyTicketmaster",
+          "url": "https://www.ticketmaster.com/"
+        },
+        {
+          "label": "NY Islanders",
+          "url": "https://am.ticketmaster.com/newyorkislanders/my-events"
+        },
+        {
+          "label": "NY Islanders & UBS Arena",
+          "url": "https://am.ticketmaster.com/newyorkislanders/en/my-events"
+        },
+        {
+          "label": "paciolon.com",
+          "url": "https://paciolon.com/AuburnTigers"
+        },
+        {
+          "label": "Predators",
+          "url": "https://am.ticketmaster.com/predators/my-events"
+        },
+        {
+          "label": "Preditors Tickets",
+          "url": "https://auth.ticketmaster.com/as/authorization.oauth2"
+        },
+        {
+          "label": "Prudentialcenter.ticketmaster.com",
+          "url": "https://auth.ticketmaster.com/as/authorization.oauth2"
+        },
+        {
+          "label": "Ryder Cup",
+          "url": "https://onlocationexp.com/golf/ryder-cup-tickets"
+        },
+        {
+          "label": "telecharge.com",
+          "url": "https://www.telecharge.com/"
+        },
+        {
+          "label": "TennVols.ticketmaster.com",
+          "url": "https://auth.ticketmaster.com/as/authorization.oauth2"
+        },
+        {
+          "label": "todaytix.com-Broadway",
+          "url": "https://www.todaytix.com/nyc/category/all-shows"
+        },
+        {
+          "label": "Vanderbilt",
+          "url": "https://vucommodores.evenue.net/signin"
+        },
+        {
+          "label": "Yankees",
+          "url": "https://am.ticketmaster.com/nyyreg/my-events"
+        },
+        {
+          "label": "Yankees Season Account",
+          "url": "https://am.ticketmaster.com/nyyreg/"
+        }
+      ]
+    },
+    {
+      "key": "luxury",
+      "title": "Suites",
+      "links": [
+        {
+          "label": "Access Sports",
+          "url": "https://accessvipsports.com/about-us/"
+        },
+        {
+          "label": "LSA Suites",
+          "url": "https://lsaus.com/"
+        },
+        {
+          "label": "Metlife Stadium Catering menu",
+          "url": "https://connect.appetizeapp.com/preorders/portal/metlife/login"
+        },
+        {
+          "label": "MSG Premium Hospitality",
+          "url": "https://www.msg.com/madison-square-garden/luxury-suites"
+        },
+        {
+          "label": "Suite Experience",
+          "url": "https://www.suiteexperiencegroup.com/"
+        },
+        {
+          "label": "Suite Hop",
+          "url": "https://suitehop.com/"
+        },
+        {
+          "label": "TAO Suite",
+          "url": "https://www.suitesixteenlounge.com/"
+        },
+        {
+          "label": "The Sphere Suites",
+          "url": "https://www.thesphere.com/premium-suites"
+        }
+      ]
+    },
+    {
+      "key": "travel",
+      "title": "Travel",
+      "links": [
+        {
+          "label": "ARCCORP",
+          "url": "https://www2.arccorp.com/"
+        },
+        {
+          "label": "centerhillmarina.com",
+          "url": "https://www.centerhillmarina.com/"
+        },
+        {
+          "label": "Delta",
+          "url": "https://www.delta.com/"
+        },
+        {
+          "label": "Expedia",
+          "url": "https://www.expedia.com/Hotels"
+        },
+        {
+          "label": "EZ-PASS",
+          "url": "https://www.e-zpassny.com/vector/account/transactions/transactionlist.do"
+        },
+        {
+          "label": "hertz.com",
+          "url": "https://www.hertz.com/us/en/manage-profile/track-my-status"
+        },
+        {
+          "label": "hertzbusinessrewards.performnet.com",
+          "url": "https://hertzbusinessrewards.performnet.com/hertzbusinessrewards/homePage.do"
+        },
+        {
+          "label": "Jetset",
+          "url": "https://jetsetjansen.com/versace-mansion-miami/"
+        },
+        {
+          "label": "JSX",
+          "url": "https://www.jsx.com/home/search"
+        },
+        {
+          "label": "marriott.com",
+          "url": "https://www.marriott.com/loyalty/myAccount/send-otp-challenge.mi"
+        },
+        {
+          "label": "resy Restuarant Reservation 5 stars",
+          "url": "https://resy.com/cities/new-york-ny/events"
+        },
+        {
+          "label": "southwest.com",
+          "url": "https://www.southwest.com/loyalty/myaccount/"
+        },
+        {
+          "label": "Universal",
+          "url": "https://www.universalpartnercommunity.com/s/login/SelfRegister"
+        },
+        {
+          "label": "Villa Rentals",
+          "url": "https://www.wheretostay.com/"
+        }
+      ]
+    },
+    {
+      "key": "privatejet",
+      "title": "Private Jets",
+      "links": [
+        {
+          "label": "Fly XO",
+          "url": "https://flyxo.com/"
+        },
+        {
+          "label": "Flyte",
+          "url": "https://www.flyte.travel/rebrand"
+        },
+        {
+          "label": "Private Jet Fly USA",
+          "url": "https://flyusa.com/book-private-flights/"
+        },
+        {
+          "label": "Wheels Up",
+          "url": "https://wheelsup.com/"
+        }
+      ]
+    },
+    {
+      "key": "luxhomes",
+      "title": "Luxury Homes",
+      "links": [
+        {
+          "label": "Airbnb",
+          "url": "https://www.airbnb.com/"
+        },
+        {
+          "label": "VRBO",
+          "url": "https://www.vrbo.com/"
+        }
+      ]
+    },
+    {
+      "key": "yachts",
+      "title": "Yachts",
+      "links": [
+        {
+          "label": "Barton Yachts",
+          "url": "https://www.bartonyachts.com/"
+        },
+        {
+          "label": "Burgess Yachts",
+          "url": "https://www.burgessyachts.com/en/charter-a-yacht/yachts-for-charter/aquila-00005340"
+        },
+        {
+          "label": "Mansion Yachts",
+          "url": "https://mansionyachts.com/"
+        }
+      ]
+    },
+    {
+      "key": "social",
+      "title": "Social & Marketing",
+      "links": [
+        {
+          "label": "Ariana Grande Suite Experience Amarant Bank Arena",
+          "url": "https://vimeo.com/1204342597"
+        },
+        {
+          "label": "Bruno Mars Suite Experience at HardRock Stadium",
+          "url": "https://vimeo.com/1224102824"
+        },
+        {
+          "label": "Ed Sheeran Suite Experience - Nissan Stadium Nashville",
+          "url": "https://vimeo.com/1202930575"
+        },
+        {
+          "label": "Facebook",
+          "url": "https://www.facebook.com/"
+        },
+        {
+          "label": "Instagram",
+          "url": "https://www.instagram.com/"
+        },
+        {
+          "label": "LinkedIn",
+          "url": "https://www.linkedin.com/"
+        },
+        {
+          "label": "login.mailchimp.com",
+          "url": "https://login.mailchimp.com/"
+        },
+        {
+          "label": "Tiktok",
+          "url": "https://tiktok.com/"
+        },
+        {
+          "label": "YouTube",
+          "url": "https://www.youtube.com/"
+        }
+      ]
+    }
+  ]
+}

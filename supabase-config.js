@@ -2,6 +2,7 @@
 window.A1_SUPABASE_CONFIG = {
   // Temporary connection maintenance. Set false and publish to reopen entry.
   maintenanceEnabled: true,
+  publicLinksEnabled: true,
   url: 'https://oncyuklfjtshfdayonoi.supabase.co',
   passwordResetRedirect: 'https://a1dash.a1eei.com/reset-password.html',
   adminAliases: {

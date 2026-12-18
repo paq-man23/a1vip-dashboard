@@ -149,3 +149,10 @@ Apply `20261216212034_autosave_recovery_drafts.sql` before cache release v86 (Dr
 ### Temporary dashboard maintenance
 
 `supabase-config.js` currently sets `maintenanceEnabled: true` to pause dashboard entry during connection problems. Dashboard, vault and password-reset pages show a static notice without starting Supabase authentication, saved-session restoration or normal application initialization. Existing browser credentials and recovery drafts are retained. This is a dashboard maintenance gate; it does not revoke provider tokens, change Supabase Auth configuration, or forcibly refresh tabs that were already open. To reopen entry, set the flag to `false` and publish. Cache release v88 includes this gate.
+
+
+### Temporary access without sign-in
+
+With `maintenanceEnabled: true` and `publicLinksEnabled: true`, the main URL opens a separate website-button view without calling Supabase. Dashboard Auth/data guards remain enabled; Vault and reset-password routes retain the maintenance screen. This mode does not mark visitors as staff or expose protected records. Setting `maintenanceEnabled: false` restores normal authenticated entry.
+
+`public-links.json` is a sanitized static export of website links already present in the public repository’s `buttons.json` and default `SEED` buttons. It includes no database-derived link export. It contains only labels, category names and ordinary HTTPS destinations. Query strings, fragments, credential-bearing URLs, file-share capability links and administrator-only categories are excluded. External websites still require their own authentication. Temporary mode supports category buttons and search but does not save link edits, record activity, restore drafts or run connected tools. Cache release v89 includes this mode.
