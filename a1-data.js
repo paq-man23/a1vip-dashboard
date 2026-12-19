@@ -1,4 +1,4 @@
-/* Supabase-backed A1 staff invoices. No invoice/password data is cached locally. */
+/* Shared records use Supabase; A1Drafts manages device-local recovery copies. */
 (() => {
   let client, user, ready = false, admin = false;
   let accountAccess={allowed_sections:null,blocked_links:[],display_name:'',username:''};
@@ -439,12 +439,6 @@
       requireReady();const identity=user.id,epoch=dataEpoch;
       const rows=await readPages('a1_recovery_drafts','id,user_id,kind,section,label,payload,base_version,revision,deleted,updated_at,source_id,source_revision',['user_id',identity],['id']);
       if(identity!==user?.id||epoch!==dataEpoch)throw new Error('Session changed.');return copy(rows);
-    },
-    saveDraft:async row=>{
-      const c=requireReady(),identity=user.id,epoch=dataEpoch;
-      const result=await c.rpc('a1_save_recovery_draft',{p_id:row.id,p_draft:{kind:row.kind,label:row.label,data:row.data,version:row.version,deleted:!!row.deleted,source:row.source||null},p_expected_revision:row.cloudRevision||0});
-      if(identity!==user?.id||epoch!==dataEpoch)throw new Error('Session changed.');
-      if(result.error){const error=new Error('Draft could not sync.');error.conflict=result.error.code==='40001';throw error;}return copy(result.data);
     },
     previewDocumentNumber:async type=>check(await requireReady().rpc('a1_preview_document_number',{p_type:type})),
     cancelRestore:()=>{window.A1Activity?.stop();clear();},
