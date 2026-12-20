@@ -186,13 +186,35 @@
     user = data.user;
     try { await window.A1Activity?.start(user.id); await refresh('auth'); } catch (error) { await client.auth.signOut(); clear(); throw error; }
   }
-  async function save(document, presetValues = {}, expectedVersion = undefined) {
+  // Deliberately bypass SDK RPC retries: exactly one HTTP request per action.
+  async function cloudDraftAction(action, input={}) {
+    const c=requireReady(), identity=user.id, epoch=dataEpoch;
+    const session=check(await c.auth.getSession())?.session;
+    if(!session?.access_token||user?.id!==identity||epoch!==dataEpoch)throw new Error('Session changed. Sign in again.');
+    const config=window.A1_SUPABASE_CONFIG, controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),10000);
+    try {
+      const response=await fetch(config.url+'/rest/v1/rpc/a1_cloud_invoice_draft',{method:'POST',headers:{apikey:config.publishableKey,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({p_action:action,p_input:input}),signal:controller.signal});
+      if(!response.ok)throw new Error('Cloud draft request failed. Your local recovery copy is retained.');
+      const result=await response.json();
+      if(user?.id!==identity||epoch!==dataEpoch)throw new Error('Session changed.');
+      return result;
+    } finally {clearTimeout(timer);}
+  }
+  async function save(document, presetValues = {}, expectedVersion = undefined, draftTicket = null) {
     const c = requireReady(), identity = user.id;
     const version=expectedVersion === undefined ? (versions.get(document.id) ?? null) : expectedVersion;
     const autoCreate=version===null && document.autoNumber===true;
     const args={p_document:document,p_presets:presetValues};
     if(!autoCreate)args.p_expected_version=version;
-    const row=check(await c.rpc(autoCreate?'a1_save_dashboard_invoice':'a1_save_invoice',args));
+    let row;
+    if(draftTicket?.kind==='invoice') {
+      if(draftTicket.owner!==identity)throw new Error('Session changed. Reopen your draft.');
+      if(window.A1CloudDrafts&&!window.A1CloudDrafts.beginSave())throw new Error('Draft save in progress. Wait for its status before saving.');
+      let result;try{result=await cloudDraftAction('finalize',{id:draftTicket.id,revision:draftTicket.cloudRevision??null,baseVersion:version,payload:{...draftTicket.data,document}});}finally{window.A1CloudDrafts?.endSave();}
+      if(!result.ok)throw new Error('Document was not saved ('+result.code+'). Your draft is retained. Refresh drafts to review conflicts.');
+      row=result.saved;
+    } else row=check(await c.rpc(autoCreate?'a1_save_dashboard_invoice':'a1_save_invoice',args));
     if (user?.id !== identity) throw new Error('Session changed. Reload invoices to check the save.');
     versions.set(row.id, row.version);
     invoices = [row.document, ...invoices.filter(item => item.id !== row.id)];
@@ -435,6 +457,7 @@
       if(result.data?.error)throw new Error(result.data.error);
       return result.data;
     },
+    cloudDraftAction,
     loadDrafts:async()=>{
       requireReady();const identity=user.id,epoch=dataEpoch;
       const rows=await readPages('a1_recovery_drafts','id,user_id,kind,section,label,payload,base_version,revision,deleted,updated_at,source_id,source_revision',['user_id',identity],['id']);
