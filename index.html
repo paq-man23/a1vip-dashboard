@@ -549,6 +549,8 @@
 
         <div id="invoiceEditor" class="invoice-panel">
           <div class="invoice-toolbar">
+            <button class="btn" type="button" onclick="A1CloudDrafts.saveNow()">Save Draft Now</button>
+            <span id="cloudDraftStatus" role="status"></span>
             <button id="documentSaveButton" class="btn" onclick="saveInvoice()">Save Invoice</button>
             <button class="btn" onclick="exportInvoiceFile()">Export File</button>
             <button class="btn" onclick="document.getElementById('invoiceImportInput').click()">Import File</button>
@@ -1274,8 +1276,9 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.99.1/dist/umd/supabase.js"></script>
 
-<script src="./a1-data.js?v=90"></script>
-<script src="./a1-drafts.js?v=90"></script>
+<script src="./a1-data.js?v=91"></script>
+<script src="./a1-drafts.js?v=91"></script>
+<script src="./a1-cloud-invoice-drafts.js?v=91"></script>
 <script src="./a1-activity.js?v=85"></script>
 <script src="./account-preview.js?v=83"></script>
 <script src="./a1-accounts.js?v=84"></script>
@@ -3591,7 +3594,7 @@ function createBtn(label, url, isCustom=true){
       });
       let savedToCloud = false;invoiceSaveInFlight=true;
       try {
-        const saved=await A1Data.save(invoice,presets,currentInvoiceVersion);
+        const saved=await A1Data.save(invoice,presets,currentInvoiceVersion,draftTicket);
         savedToCloud=true;
         window.A1Drafts?.saved(draftTicket);
         if(currentInvoiceId!==invoice.id){refreshCloudViews();alert('Invoice #'+saved.number+' saved to Supabase.');return;}

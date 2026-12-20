@@ -1,4 +1,4 @@
-/* Device-local recovery only. Never writes drafts to Supabase. */
+/* Frequent device recovery; bounded invoice/PO cloud copies are managed separately. */
 (function(root){
  'use strict';
  const PREFIX='a1vip-draft-v1:',active=new Map(),restorers=new Map();
@@ -20,9 +20,10 @@
   for(const row of rows){const card=document.createElement('div'),label=document.createElement('span');card.className='draft-row';label.textContent=row.label+' · '+new Date(row.updatedAt).toLocaleString()+' · This device';card.append(label,button('Restore',()=>restore(row)),button('Discard',()=>discard(row)));list.append(card);}
   if(!rows.length)list.textContent=kind?'No invoice or PO drafts on this browser for this login. Start entering an invoice to autosave a draft.':'No unfinished drafts on this browser.';
   panel.replaceChildren(heading,note,list);
+  if(kind)root.A1CloudDrafts?.render(panel);
   if(typeof root.A1Data?.loadDrafts==='function'){const legacy=button(importing?'Loading older drafts…':'Recover older database drafts',importOlderDrafts);legacy.disabled=importing;panel.append(legacy);}
  }
- function render(){renderPanel(document.getElementById('draftRecovery'));renderPanel(document.getElementById('invoiceDraftsList'),'invoice');const b=document.getElementById('invoiceDraftsButton');if(b){try{b.textContent='Drafts ('+localRows().filter(r=>r.kind==='invoice').length+')';}catch{b.textContent='Drafts';}}}
+ function render(){renderPanel(document.getElementById('draftRecovery'));renderPanel(document.getElementById('invoiceDraftsList'),'invoice');const b=document.getElementById('invoiceDraftsButton');if(b){try{const ids=localRows().filter(r=>r.kind==='invoice').map(r=>r.id);b.textContent='Drafts ('+(root.A1CloudDrafts?.count(ids)??ids.length)+')';}catch{b.textContent='Drafts';}}}
  function capture(binding){
   if(restoring||binding.owner!==account()||!allowed(binding.section)||!binding.element.isConnected)return;
   try{const data=clone(binding.read()),fingerprint=encode(data),k=key(binding.owner,binding.id);
@@ -42,9 +43,10 @@
   const node=document.createElement('p');node.className='draft-status';node.setAttribute('role','status');config.element.querySelector('[data-draft-status]')?.remove();node.dataset.draftStatus=kind;node.textContent='Draft autosave is on · This device and browser';config.element.prepend(node);binding.status=node;active.set(kind,binding);render();
  }
  function before(kind){const b=active.get(kind);if(b)capture(b);}
- function ticket(kind){before(kind);const b=active.get(kind);return b&&{kind,id:b.id,owner:b.owner,data:clone(b.read())};}
+ function ticket(kind){before(kind);const b=active.get(kind);return b&&{kind,id:b.id,owner:b.owner,cloudRevision:root.A1CloudDrafts?.revision(b.id),data:clone(b.read())};}
  function saved(token){if(!token||token.owner!==account())return;const b=active.get(token.kind);try{const row=JSON.parse(localStorage.getItem(key(token.owner,token.id))||'null');if(row&&encode(row.data)===encode(token.data))localStorage.removeItem(key(token.owner,token.id));}catch{}
-  if(b?.id===token.id){b.baseline=encode(token.data);b.dirty=encode(b.read())!==b.baseline;status(b,b.dirty?'Changes since Save are waiting for local autosave.':'Saved. No unfinished changes.');}render();
+  if(token.kind==='invoice')root.A1CloudDrafts?.closed(token.id);
+  if(b?.id===token.id){if(token.kind==='invoice'){const old=JSON.parse(localStorage.getItem(key(token.owner,token.id))||'null');b.id=crypto.randomUUID();if(old){old.id=b.id;localStorage.setItem(key(token.owner,b.id),encode(old));localStorage.removeItem(key(token.owner,token.id));}}b.baseline=encode(token.data);b.dirty=encode(b.read())!==b.baseline;status(b,b.dirty?'Changes since Save are waiting for local autosave.':'Saved. No unfinished changes.');}render();
  }
  function baseline(kind,version){const b=active.get(kind);if(b){if(version!==undefined)b.version=version;if(!b.dirty)b.baseline=encode(clone(b.read()));}}
  function detach(kind){before(kind);active.delete(kind);}
@@ -68,7 +70,7 @@
   // Raw values retain unfinished numeric input as well as the structured document.
   function raw(element){return [...element.querySelectorAll('input[id],textarea[id],select[id],[data-line],[data-hotel-line],[data-car-line],[data-flight-line]')].filter(n=>!['file','password','button','submit'].includes(n.type)&&!n.closest('dialog')&&!n.hasAttribute('data-contact-picker')&&!(n.id==='invNumber'&&n.readOnly)).map(n=>({id:n.id||null,line:n.dataset.line,hotelLine:n.dataset.hotelLine,carLine:n.dataset.carLine,flightLine:n.dataset.flightLine,field:n.dataset.field,value:n.value,checked:n.type==='checkbox'?n.checked:undefined}));}
   function applyRaw(element,values){for(const v of values||[]){const n=[...element.querySelectorAll('input,textarea,select')].find(n=>v.id?n.id===v.id:!!v.field&&n.dataset.field===v.field&&['line','hotelLine','carLine','flightLine'].every(k=>n.dataset[k]===v[k]));if(n&&!['file','password'].includes(n.type)){n.value=v.value;if(n.type==='checkbox')n.checked=v.checked;}}}
- root.A1Drafts={has:kind=>active.get(kind)?.owner===account(),bind,before,flush,ticket,saved,baseline,detach,render,refresh:async()=>render(),importOlderDrafts,raw,applyRaw,register:(kind,restore)=>restorers.set(kind,restore)};
+ root.A1Drafts={rows:localRows,restoreRow:restore,current:kind=>{before(kind);const b=active.get(kind);return b&&localRows().find(r=>r.id===b.id);},has:kind=>active.get(kind)?.owner===account(),bind,before,flush,ticket,saved,baseline,detach,render,refresh:async()=>{render();await root.A1CloudDrafts?.refresh();},importOlderDrafts,raw,applyRaw,register:(kind,restore)=>restorers.set(kind,restore)};
  document.addEventListener('input',schedule);document.addEventListener('change',schedule);document.addEventListener('click',schedule);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush();});root.addEventListener('pagehide',flush);root.addEventListener('a1-before-sign-out',flush);root.addEventListener('a1-signed-out',clear);root.addEventListener('a1-dashboard-ready',render);
  root.addEventListener('a1-access-changed',()=>{for(const [kind,b]of active)if(!allowed(b.section)){active.delete(kind);b.status?.remove();}render();});root.addEventListener('storage',e=>{if(e.key?.startsWith(PREFIX))render();});setInterval(flush,120000);

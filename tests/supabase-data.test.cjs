@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
-function harness({ locationPending, usernameEmail, invoiceRows, member = true, admin = true, failSave = false, recoverySession = false, initialMarker = null, documentRows = [], contactRows = [], conflictRows = [], importResults = [], beforeRead = async()=>{}, allowedSections = null, seasonRows = [] } = {}) {
+function harness({ draftFetch, locationPending, usernameEmail, invoiceRows, member = true, admin = true, failSave = false, recoverySession = false, initialMarker = null, documentRows = [], contactRows = [], conflictRows = [], importResults = [], beforeRead = async()=>{}, allowedSections = null, seasonRows = [] } = {}) {
   let callback, savedArgs, loginArgs, resetArgs, updateArgs;
   const calls = [], filters = [], reads = [], pages=[],functionCalls=[];
   const rows = invoiceRows || [{ id: 'inv-one', version: 3, document: { id: 'inv-one', number: '4100', clientCompany: 'A1' } }];
@@ -13,7 +13,7 @@ function harness({ locationPending, usernameEmail, invoiceRows, member = true, a
       setSession:async()=>({data:{user:{id:'staff',email:usernameEmail}}}),
       resetPasswordForEmail: async (email, options) => { resetArgs = { email, options }; return {}; },
       updateUser: async args => { updateArgs = args; return {}; },
-      getSession: async () => { if (recoverySession) callback('PASSWORD_RECOVERY', { user: { id: 'staff' } }); return { data: { session: {} } }; },
+      getSession: async () => { if (recoverySession) callback('PASSWORD_RECOVERY', { user: { id: 'staff' } }); return { data: { session: {access_token:'synthetic-draft-token'} } }; },
       getUser: async () => ({ data: { user: { id: 'staff', email: 'staff@example.com' } } }),
       signInWithPassword: async args => { loginArgs = args; return { data: { user: { id: 'staff', email: args.email } } }; },
       signOut: async () => { callback('SIGNED_OUT'); return {}; }
@@ -42,7 +42,7 @@ function harness({ locationPending, usernameEmail, invoiceRows, member = true, a
   if (initialMarker) session.set('a1vip-password-recovery', initialMarker);
   const window = { A1_SUPABASE_CONFIG: { url: 'https://test.supabase.co', publishableKey: 'public', adminAliases: { JAW: 'jaw@a1eei.com', JV: 'vollario@mac.com' }, passwordResetRedirect: 'https://a1dash.a1eei.com/reset-password.html' },
     supabase: { createClient: () => client }, dispatchEvent() {} };
-  vm.runInNewContext(fs.readFileSync('a1-data.js','utf8'), { window, Event: class { constructor(type) { this.type = type; } }, sessionStorage: { getItem: key => session.get(key), setItem: (key, value) => session.set(key, value), removeItem: key => session.delete(key) }, localStorage: { getItem: key => storage.get(key) } });
+  vm.runInNewContext(fs.readFileSync('a1-data.js','utf8'), { window, AbortController, setTimeout, clearTimeout, fetch:draftFetch, Event: class { constructor(type) { this.type = type; } }, sessionStorage: { getItem: key => session.get(key), setItem: (key, value) => session.set(key, value), removeItem: key => session.delete(key) }, localStorage: { getItem: key => storage.get(key) } });
   return { data: window.A1Data, storage, args: () => savedArgs, loginArgs: () => loginArgs, resetArgs: () => resetArgs, updateArgs: () => updateArgs, authEvent: (event, value) => callback(event, value), calls, filters, reads, pages, functionCalls, session, window };
 }
 test('approved staff restore invoice history; callers cannot mutate the cache', async () => {
@@ -342,4 +342,17 @@ test('season-holder data access is lazy, permission-checked, and cannot mutate f
 });
 test('season-holder writes send the exact saved version through the guarded RPC',async()=>{
  const h=harness();await h.data.restore();await h.data.saveSeasonHolder('holder-1',{holderName:'Fixture'},3);const c=h.calls.find(c=>c.name==='a1_save_season_holder');assert.equal(c.args.p_id,'holder-1');assert.equal(c.args.p_expected_version,3);assert.equal(c.args.p_document.holderName,'Fixture');
+});
+
+test('cloud draft HTTP failures issue one fetch with no SDK RPC retries',async()=>{
+ let requests=0;
+ const f=harness({draftFetch:async(url,options)=>{requests++;assert.match(url,/rest\/v1\/rpc\/a1_cloud_invoice_draft$/);assert.equal(options.method,'POST');assert.equal(options.headers.Authorization,'Bearer synthetic-draft-token');return {ok:false,status:503};}});
+ await f.data.restore();await assert.rejects(f.data.cloudDraftAction('put',{id:'fixture'}),/local recovery copy/);assert.equal(requests,1);assert.equal(f.calls.filter(c=>c.name==='a1_cloud_invoice_draft').length,0);
+});
+test('editor save atomically finalizes its draft, updates version and rejects business conflicts once',async()=>{
+ let requests=0,conflict=false;const doc={id:'inv-one',number:'4100',type:'invoice-ticket',notes:'final'};
+ const f=harness({draftFetch:async(url,options)=>{requests++;const b=JSON.parse(options.body);assert.equal(b.p_action,'finalize');assert.equal(b.p_input.revision,6);assert.equal(b.p_input.baseVersion,3);return {ok:true,json:async()=>conflict?{ok:false,code:'record_conflict'}:{ok:true,saved:{id:doc.id,document:doc,version:4}}};}});
+ await f.data.restore();await f.data.refresh();const ticket={kind:'invoice',id:'draft-id',owner:'staff',cloudRevision:6,data:{document:doc,raw:[]}};
+ const saved=await f.data.save(doc,{},3,ticket);assert.equal(saved.number,'4100');assert.equal(f.data.version('invoice',doc.id),4);conflict=true;
+ await assert.rejects(f.data.save({...doc,notes:'late'}, {},3,ticket),/record_conflict/);assert.equal(requests,2);assert.equal(f.data.invoices()[0].notes,'final');
 });
