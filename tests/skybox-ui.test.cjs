@@ -74,3 +74,34 @@ test('invoice search displays clickable matches and selection fills the actual c
  picker._contactSearch.value='example';picker._contactSearch.listeners.input();assert.equal(picker._contactResults.hidden,false);assert.equal(node('invClientPhone').value,'');
  const match=picker._contactResults.children[1];assert.match(match.textContent,/#123/);match.listeners.click();assert.equal(picker.value,'vendor:123');assert.equal(node('invClientPhone').value,'111');assert.equal(node('invoiceContactId').value,'123');assert.equal(picker._contactResults.hidden,true);
 });
+
+test('saved invoice suggestions use directory contacts and populate the entire matching customer',()=>{
+ const customer={kind:'customer',id:'customer:123',company:'Example Customer',firstName:'First',lastName:'Last',email:'customer@example.invalid',phone2:'333',address:'123 Main Street\nCity, NY 10001',paymentMethod:'Credit Card'};
+ const {api,node}=ui([customer,savedContact]);const picker=node('sharedContactPicker');picker.dataset.contactKind='customer';
+ const suggestions=api.invoiceContactSuggestions();
+ assert.equal(suggestions.clientCompanyList.join(','),'Example Customer');assert.equal(suggestions.clientContactList.join(','),'First Last');assert.equal(suggestions.clientPhoneList.join(','),'333');
+ node('invClientCompany').value='Example Customer';assert.equal(api.chooseInvoiceSuggestion('invClientCompany'),true);
+ assert.equal(picker.value,'customer:customer:123');assert.equal(node('invoiceContactId').value,'customer:123');assert.equal(node('invClientContact').value,'First Last');assert.equal(node('invClientEmail').value,customer.email);assert.equal(node('invClientPhone').value,'333');assert.equal(node('invBillingAddress').value,customer.address);assert.equal(node('invPaymentType').value,'Credit Card');
+ node('invBillingAddress').value='Edited billing address';assert.equal(api.chooseInvoiceSuggestion('invClientCompany'),false);assert.equal(node('invBillingAddress').value,'Edited billing address');
+});
+test('PO suggestion selects only vendors; numeric or colon-containing IDs resolve from the picker',()=>{
+ const vendor={...savedContact,id:123},customer={...savedContact,kind:'customer',id:'customer-1',email:'wrong@example.invalid'};
+ const {api,node}=ui([vendor,customer]);const picker=node('sharedContactPicker');picker.dataset.contactKind='vendor';
+ node('invClientContact').value=vendor.name;assert.equal(api.chooseInvoiceSuggestion('invClientContact'),true);assert.equal(node('invClientEmail').value,vendor.email);assert.equal(String(node('invVendorId').value),'123');assert.equal(node('invoiceContactKind').value,'vendor');
+ node('invClientEmail').value='';picker.value='vendor:123';api.choose();assert.equal(node('invClientEmail').value,vendor.email);
+ picker.value='customer:customer-1';api.choose();assert.equal(node('invClientEmail').value,vendor.email);
+});
+test('ambiguous names do not choose or overwrite the wrong contact',()=>{
+ const a={...savedContact,kind:'customer',id:'1'},b={...a,id:'2',email:'other@example.invalid'};
+ const {api,node}=ui([a,b]);node('sharedContactPicker').dataset.contactKind='customer';node('invClientCompany').value=a.company;node('invClientEmail').value='manual@example.invalid';
+ assert.equal(api.chooseInvoiceSuggestion('invClientCompany'),false);assert.equal(node('invClientEmail').value,'manual@example.invalid');assert.match(node('invoiceContactMessage').textContent,/Multiple saved contacts match/);
+ node('invClientEmail').value=b.email;assert.equal(api.chooseInvoiceSuggestion('invClientEmail'),true);assert.equal(node('invoiceContactId').value,'2');
+});
+test('invoice form binds the contact suggestion action to field changes and uses shared suggestions rather than history',()=>{
+ const html=fs.readFileSync('index.html','utf8');
+ const nodes=new Map(),node=id=>{if(!nodes.has(id))nodes.set(id,{value:'',listeners:{},hasAttribute:()=>false,addEventListener(type,fn){this.listeners[type]=fn;}});return nodes.get(id);};
+ const calls=[],context={window:{A1SkyboxUI:{invoiceContactSuggestions:()=>({clientCompanyList:['Directory Contact']}),chooseInvoiceSuggestion:id=>calls.push(id)}},document:{getElementById:node},loadInvoicePresets:()=>({clientCompanies:['History only']}),escHtml:x=>x,refreshInvoicePreview(){}};
+ vm.runInNewContext(html.slice(html.indexOf('    function refreshInvoiceDatalists(){'),html.indexOf('    async function saveInvoice(){'))+html.slice(html.indexOf('    function bindInvoiceFieldListeners(){'),html.indexOf('    function bindLetterFieldListeners(){')),context);
+ context.refreshInvoiceDatalists();assert.match(node('clientCompanyList').innerHTML,/Directory Contact/);assert.doesNotMatch(node('clientCompanyList').innerHTML,/History only/);
+ context.bindInvoiceFieldListeners();node('invClientCompany').listeners.change();assert.deepEqual(calls,['invClientCompany']);
+});
