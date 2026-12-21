@@ -76,8 +76,13 @@
     for(const [label,delta] of [['Previous',-1],['Next',1]]){const b=node('button',label);b.className='btn';b.disabled=delta<0?pages[kind]===0:pages[kind]>=max;b.addEventListener('click',()=>{pages[kind]+=delta;kind==='purchase'?purchases():directory(kind);});wrap.append(b);}
   }
   function fill(c){
+    const role=$('sharedContactPicker')?.dataset.contactKind;
+    if(role&&c.kind!==role)return;
     invoiceContact={contact:JSON.parse(JSON.stringify(c)),version:typeof A1Data.contactVersion==='function'?A1Data.contactVersion(c.kind,c.id):0};
     if($('invoiceContactId'))$('invoiceContactId').value=c.id;if($('invoiceContactKind'))$('invoiceContactKind').value=c.kind;
+    if(role==='vendor'){
+      $('invVendorId').value=c.id;$('invVendor').value=c.company||c.displayName;
+    }
     const map={invClientCompany:c.company||c.displayName,invClientContact:c.name||c.displayName,invClientEmail:c.email,invClientPhone:c.phone,invBillingAddress:c.address,invPaymentType:c.paymentMethod||''};
     for(const [id,value] of Object.entries(map))$(id).value=value||'';
     refreshInvoicePreview();
@@ -85,13 +90,15 @@
   function clearInvoiceContact(){invoiceContact=null;if($('invoiceContactMessage'))$('invoiceContactMessage').textContent='';}
   async function saveInvoiceContact(){
     const status=$('invoiceContactMessage');
-    if(!invoiceContact){status.textContent='Select the saved customer or vendor you want to update first.';return;}
+    const role=$('sharedContactPicker')?.dataset.contactKind||'customer';
+    const label=role==='vendor'?'purchase order':'invoice';
+    if(!invoiceContact||invoiceContact.contact.kind!==role){status.textContent='Select the saved '+role+' you want to update first.';return;}
     const selection=invoiceContact,c=selection.contact;
     const map={company:['invClientCompany',c.company||c.displayName],name:['invClientContact',c.name||c.displayName],email:['invClientEmail',c.email||''],phone:['invClientPhone',c.phone||''],address:['invBillingAddress',c.address||''],paymentMethod:['invPaymentType',c.paymentMethod||'']};
     const patch={};for(const [key,[id,original]] of Object.entries(map))if($(id).value!==original)patch[key]=$(id).value.trim();
     if(!Object.keys(patch).length){status.textContent='No contact changes to save.';return;}
     status.textContent='Saving contact details…';
-    try{const saved=await A1Data.saveContact(c.kind,c.id,patch,selection.version);if(invoiceContact===selection)invoiceContact={contact:saved,version:A1Data.contactVersion(c.kind,c.id)};populatePickers();directory(c.kind);status.textContent='Contact updated in Supabase. Save the invoice separately.';}
+    try{const saved=await A1Data.saveContact(c.kind,c.id,patch,selection.version);if(invoiceContact===selection)invoiceContact={contact:saved,version:A1Data.contactVersion(c.kind,c.id)};populatePickers();directory(c.kind);if(invoiceContact?.contact.id===c.id&&$('sharedContactPicker').dataset.contactKind===role)status.textContent=(role==='vendor'?'Vendor':'Customer')+' updated in Supabase. Save the '+label+' separately.';}
     catch(error){status.textContent='Contact was not saved: '+error.message;}
   }
   function selected(picker){
@@ -106,7 +113,7 @@
   }
   function choose(target='invoice'){
     const picker=$(target==='invoice'?'sharedContactPicker':target==='vendor'?'invoiceVendorPicker':target==='letter'?'letterContactPicker':target==='talent'?'itineraryTalentPicker':'itineraryContactPicker');
-    const c=selected(picker);if(!c)return;
+    const c=selected(picker);if(!c){if(target==='invoice'){clearInvoiceContact();$('invoiceContactId').value='';$('invoiceContactKind').value='';if(picker.dataset.contactKind==='vendor')$('invVendorId').value='';}return;}
     if(target==='invoice')fill(c);
     else if(target==='vendor'){$('invVendor').value=c.displayName;$('invVendorId').value=c.id;}
     else if(target==='letter'){
@@ -136,10 +143,14 @@
     refreshItineraryPreview();
   }
   function updatePicker(picker){
+    if(picker._previousContactKind!==picker.dataset.contactKind){
+      if(picker._contactSearch)picker._contactSearch.value='';
+      picker._previousContactKind=picker.dataset.contactKind;
+    }
     const selectedValue=picker.value;
     const query=(picker._contactSearch?.value||'').trim().toLowerCase();
     picker.replaceChildren();
-    const placeholder=node('option',picker.dataset.contactKind==='vendor'?'Choose a saved vendor…':'Choose a saved customer or vendor…');placeholder.value='';picker.append(placeholder);
+    const placeholder=node('option',picker.dataset.contactKind==='vendor'?'Choose a saved vendor…':picker.dataset.contactKind==='customer'?'Choose a saved customer…':'Choose a saved customer or vendor…');placeholder.value='';picker.append(placeholder);
     let matches=0;
     for(const kind of ['customer','vendor']){
       if(picker.dataset.contactKind&&picker.dataset.contactKind!==kind)continue;
@@ -170,18 +181,19 @@
       }
     }
   }
-  function populatePickers(){
-    for(const picker of document.querySelectorAll('[data-contact-picker]')){
+  function populatePickers(only=null){
+    for(const picker of only?[only]:document.querySelectorAll('[data-contact-picker]')){
       if(!picker._contactSearch&&picker.parentNode){
         const search=node('input');search.type='search';search.className='contact-picker-search';
-        const label=picker.dataset.contactKind==='vendor'?'Search saved vendors':'Search saved customers and vendors';
-        search.placeholder=label+' by name, company, email, or type…';search.setAttribute('aria-label',label);
+
         search.style.cssText='width:100%;box-sizing:border-box;margin-bottom:6px;';
         search.addEventListener('input',()=>updatePicker(picker));
         picker.parentNode.insertBefore(search,picker);picker._contactSearch=search;
         const results=node('div');results.className='contact-search-results';results.hidden=true;results.setAttribute('aria-live','polite');
         picker.parentNode.insertBefore(results,picker);picker._contactResults=results;
       }
+      const label=picker.dataset.contactKind==='vendor'?'Search saved vendors':picker.dataset.contactKind==='customer'?'Search saved customers':'Search saved customers and vendors';
+      if(picker._contactSearch){picker._contactSearch.placeholder=label+' by name, company, email, or type…';picker._contactSearch.setAttribute('aria-label',label);}
       updatePicker(picker);
     }
   }
