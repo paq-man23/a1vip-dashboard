@@ -292,6 +292,9 @@
     .line-item-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
     .line-item-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
     .line-item-total{font-weight:800;color:#facc15}
+    #documentRelationships[hidden],#internalVendorLabel[hidden]{display:none!important}
+    [data-document-date][aria-invalid="true"]{border-color:#f87171!important}
+    .document-date-control{display:flex;gap:6px;align-items:center;position:relative}.document-date-control>input[data-document-date]{flex:1;min-width:0}.document-date-control>.btn{flex:none;padding:8px;font-size:12px}.document-date-native{position:absolute;right:0;bottom:0;width:1px!important;height:1px;opacity:0;padding:0!important;pointer-events:none}.document-date-native.is-visible{position:static;width:auto!important;height:auto;opacity:1;pointer-events:auto}.hotel-night-control{display:grid;gap:5px;align-content:center}.hotel-night-control .btn{font-size:12px}
     .invoice-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
     .invoice-preview{background:#f7f7f7;color:#111;border-radius:16px;padding:22px 20px;min-height:780px;font-family:Arial,Helvetica,sans-serif}
     .invoice-preview h2,.invoice-preview h4,.invoice-preview p{margin:0}
@@ -536,14 +539,20 @@
     <div id="invoices" class="section" style="display:none;">
       <h3>Invoices &amp; Purchase Orders</h3>
       <div class="invoice-shell">
-        <div class="invoice-subnav">
-          <button class="cta cta-primary" onclick="openInvoiceMode('editor')">Editor</button>
-          <button class="cta cta-primary" onclick="startWorkspaceDocument('invoice')">New Invoice</button>
-          <button class="cta cta-primary" onclick="startWorkspaceDocument('purchase')">New Purchase Order</button>
-          <button class="cta cta-secondary" onclick="openInvoiceMode('history')">Saved Documents</button>
-          <button id="invoiceDraftsButton" class="cta cta-secondary" onclick="openInvoiceMode('drafts')">Drafts (0)</button>
-          <button class="cta ghost" onclick="openInvoiceMode('presets')">Saved Clients / Presets</button>
+        <div class="document-kind-switch" role="group" aria-label="Document workspace">
+          <button type="button" data-history-kind="invoice" class="active" aria-pressed="true" onclick="switchDocumentWorkspace('invoice')">Invoices</button>
+          <button type="button" data-history-kind="purchase" aria-pressed="false" onclick="switchDocumentWorkspace('purchase')">Purchase Orders</button>
         </div>
+        <input id="invoiceHistoryKind" type="hidden" value="invoice">
+        <div class="invoice-subnav">
+          <button id="workspaceEditorButton" class="cta cta-primary" onclick="openWorkspaceEditor()">Invoice Editor</button>
+          <button id="workspaceNewButton" class="cta cta-primary" onclick="startWorkspaceDocument(documentWorkspaceKind())">New Invoice</button>
+          <button id="workspaceHistoryButton" class="cta cta-secondary" onclick="openInvoiceMode('history')">Saved Invoices</button>
+          <button id="recoverLatestDraftButton" class="cta cta-secondary" onclick="A1CloudDrafts.recoverLatest(documentWorkspaceKind())">Recover Latest Draft</button>
+          <button id="invoiceDraftsButton" class="cta cta-secondary" onclick="openInvoiceMode('drafts')">Drafts (0)</button>
+          <button id="workspacePresetsButton" class="cta ghost" onclick="openInvoiceMode('presets')">Customers / Presets</button>
+        </div>
+        <p id="latestDraftMessage" role="status"></p>
 
         <div id="invoiceDraftsPanel" class="invoice-panel" style="display:none;"><div id="invoiceDraftsList"></div></div>
 
@@ -570,6 +579,7 @@
             <div class="invoice-toolbar"><button id="invoiceMarkupApply" class="btn" disabled onclick="applyInvoiceMarkup()">Apply markup</button><button class="btn" onclick="document.getElementById('invoiceMarkupDialog').close()">Cancel</button></div>
           </dialog>
           <p id="poConversionNotice" role="status" hidden></p>
+          <div id="documentRelationships" class="invoice-toolbar" hidden></div>
           <input id="invoiceImportInput" type="file" accept=".json,.a1vip.json,application/json" style="display:none;" onchange="handleInvoiceImport(event)">
 
           <div class="invoice-layout">
@@ -588,10 +598,10 @@
                   <small id="invNumberHint" hidden>Next available number. Confirmed when saved; may change if someone saves first.</small>
                 </label>
                 <label>Date Created
-                  <input id="invCreated" type="date">
+                  <input id="invCreated" type="text" data-document-date placeholder="MM/DD/YYYY" autocomplete="off">
                 </label>
                 <label>Due Date
-                  <input id="invDue" type="date">
+                  <input id="invDue" type="text" data-document-date placeholder="MM/DD/YYYY" autocomplete="off">
                 </label>
                 <label>Fulfillment Status
                   <select id="invFulfillment">
@@ -606,7 +616,7 @@
                   <input id="invExternalReference" type="text" placeholder="External reference">
                 </label>
                 <label>In Hand Date
-                  <input id="invInHandDate" type="date">
+                  <input id="invInHandDate" type="text" data-document-date placeholder="MM/DD/YYYY" autocomplete="off">
                 </label>
                 <label>Terms
                   <input id="invTerms" list="termsList" placeholder="Net 0">
@@ -633,12 +643,12 @@
                     <option>Void</option>
                   </select>
                 </label>
-                <label class="full">Saved Customer / Vendor
-                  <input id="invoiceContactId" type="hidden"><input id="invoiceContactKind" type="hidden"><select id="sharedContactPicker" data-contact-picker onchange="A1SkyboxUI.choose()"><option value="">Choose a saved customer or vendor…</option></select>
-                  <button type="button" class="btn" onclick="A1SkyboxUI.saveInvoiceContact()">Save invoice details to contact</button>
-                  <span class="muted">Select a saved contact first. Invoice edits stay on the invoice until you save them to that contact.</span><span id="invoiceContactMessage" role="status"></span>
+                <label class="full"><span id="documentContactLabel">Saved Customer</span>
+                  <input id="invoiceContactId" type="hidden"><input id="invoiceContactKind" type="hidden"><select id="sharedContactPicker" data-contact-picker data-contact-kind="customer" onchange="A1SkyboxUI.choose()"><option value="">Choose a saved customer…</option></select>
+                  <button id="documentContactSave" type="button" class="btn" onclick="A1SkyboxUI.saveInvoiceContact()">Save invoice details to customer</button>
+                  <span id="documentContactHelp" class="muted">Select a saved customer first. Invoice edits stay on the invoice until you save them to that customer.</span><span id="invoiceContactMessage" role="status"></span>
                 </label>
-                <label>Client / Company
+                <label><span id="documentCompanyLabel">Customer / Company</span>
                   <input id="invClientCompany" list="clientCompanyList" placeholder="Client / Company">
                 </label>
                 <label>Contact Name
@@ -672,8 +682,8 @@
 
               <details class="invoice-panel" style="margin-top:16px;padding:12px;">
                 <summary>Skybox / Internal Details</summary>
-                <p>Vendor, payment reference, costs, profit figures, and tags are saved with the invoice. These fields do not change invoice totals or appear in customer PDFs or emails.</p>
-                <label>Saved Vendor <select id="invoiceVendorPicker" data-contact-picker data-contact-kind="vendor" onchange="A1SkyboxUI.choose('vendor')"><option value="">Choose a saved vendor…</option></select></label>
+                <p id="documentInternalHelp">Vendor, payment reference, costs, profit figures, and tags are saved with the invoice. These fields do not change invoice totals or appear in customer PDFs or emails.</p>
+                <label id="internalVendorLabel">Saved Vendor <select id="invoiceVendorPicker" data-contact-picker data-contact-kind="vendor" onchange="A1SkyboxUI.choose('vendor')"><option value="">Choose a saved vendor…</option></select></label>
                 <input id="invVendorId" type="hidden"><div id="invoiceInternalFields" class="invoice-form-grid"></div>
                 <details><summary>Original Skybox Report Fields</summary><div id="invoiceOriginalFields" class="invoice-form-grid"></div></details>
               </details>
@@ -699,19 +709,14 @@
         </div>
 
         <div id="invoiceHistoryPanel" class="invoice-panel" style="display:none;">
-          <input id="invoiceHistoryKind" type="hidden" value="">
-          <div class="document-kind-switch" role="group" aria-label="Filter saved document type">
-            <button type="button" class="active" data-history-kind="" aria-pressed="true" onclick="setInvoiceHistoryKind('')">All Documents</button>
-            <button type="button" data-history-kind="invoice" aria-pressed="false" onclick="setInvoiceHistoryKind('invoice')">Invoices</button>
-            <button type="button" data-history-kind="purchase" aria-pressed="false" onclick="setInvoiceHistoryKind('purchase')">Purchase Orders</button>
-          </div>
+
           <div class="invoice-toolbar">
             <button class="btn" onclick="refreshInvoiceHistory()">Refresh History</button>
-            <button class="btn btn-remove" onclick="clearInvoiceHistory()">Clear All History</button>
+            <button class="btn btn-remove" id="workspaceClearButton" onclick="clearInvoiceHistory()">Clear Invoice History</button>
             <button class="btn" data-admin-only hidden onclick="migrateLocalInvoices()">Import This Computer’s Saved Documents</button>
           </div>
           <div class="invoice-form-grid" style="margin-bottom:14px;">
-            <label class="full">Search Saved Documents
+            <label class="full"><span id="workspaceSearchLabel">Search Saved Invoices</span>
               <input id="invoiceHistorySearch" type="search" placeholder="Search invoice / PO #, customer, vendor, or status..." oninput="invoiceHistoryPage=0;renderInvoiceHistory()">
             </label>
           </div>
@@ -1277,8 +1282,8 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.99.1/dist/umd/supabase.js"></script>
 
 <script src="./a1-data.js?v=91"></script>
-<script src="./a1-drafts.js?v=91"></script>
-<script src="./a1-cloud-invoice-drafts.js?v=91"></script>
+<script src="./a1-drafts.js?v=92"></script>
+<script src="./a1-cloud-invoice-drafts.js?v=92"></script>
 <script src="./a1-activity.js?v=85"></script>
 <script src="./account-preview.js?v=83"></script>
 <script src="./a1-accounts.js?v=84"></script>
@@ -1298,7 +1303,7 @@
 <script src="./a1-invoice-fields.js"></script>
 <script src="./a1-contacts.js?v=86"></script>
 <script src="./season-tickets.js?v=86"></script>
-<script src="./skybox-ui.js"></script>
+<script src="./skybox-ui.js?v=92"></script>
 <script src="./venue-links.js?v=79"></script>
 <script src="./seat-sniper.js?v=80"></script>
 <script src="./ticket-ui.js?v=82"></script>
@@ -1395,7 +1400,7 @@
       window.A1Drafts?.render();
       if(A1Data.authenticated?.())for(const kind of ['invoice','letter','itinerary'])if(window.A1Drafts&&!A1Drafts.has(kind))bindDocumentDraft(kind);
       refreshAccountHeader();
-      refreshInvoiceDatalists(); renderInvoiceHistory(); renderInvoicePresets();
+      refreshInvoiceDatalists(); renderInvoiceHistory(); renderInvoicePresets(); renderDocumentRelationships();
       renderLetterHistory(); renderItineraryHistory(); renderImportConflicts();
       if (window.A1SkyboxUI) window.A1SkyboxUI.render();
       if(linksInitialized&&A1Data.authenticated?.())refreshFromRemoteIfChanged();
@@ -1554,7 +1559,7 @@
       openInvoiceMode('editor'); showSection('invoices');
     }
     window.addEventListener('a1-signed-out', () => {
-      showLogin(); refreshCloudViews(); startNewInvoice(); startNewLetter(); startNewItinerary();
+      showLogin(); refreshCloudViews(); startNewInvoice('invoice-ticket'); startNewLetter(); startNewItinerary();
       document.getElementById('authCurrentPass').value = '';
       document.getElementById('authNewPass').value = '';
       document.getElementById('recoveryPassword').value = '';
@@ -1868,7 +1873,7 @@
       setSectionMenuExpanded(!document.querySelector('.top-tabs').classList.contains('is-open'));
     }
     function showSection(id,options){
-      window.A1Drafts?.flush();
+      if(id!=='invoices')window.A1Drafts?.flush();
       if(A1Data.canAccess&& !A1Data.canAccess(id)&&!(id==='accounts'&&A1Data.canAccess('luxury'))){alert('Your administrator has not enabled this category for your account.');return;}
       if(['admin','manageAccounts','system','buttonManager','upload','domains'].includes(id)&&A1Data.isAdmin?.()!==true){alert('Administrator access required.');return;}
       const openSuites=id==='luxury';if(openSuites)id='accounts';
@@ -1882,7 +1887,7 @@
       if (typeof updateSystemButtonVisibility === 'function') updateSystemButtonVisibility(id);
       if (window.matchMedia('(max-width:760px), (orientation:landscape) and (max-height:600px) and (max-width:1100px)').matches) setSectionMenuExpanded(false);
       loadSectionData(id);
-      if(id==='invoices')refreshInvoiceNumberPreview();
+      if(id==='invoices'&&document.getElementById('invoiceEditor').style.display!=='none')refreshInvoiceNumberPreview();
       if(id==='admin'){window.A1Activity?.history();window.A1SeatSniper?.status();}
       if(id==='manageAccounts')window.A1Accounts?.load();
       if(id==='seatSniper')window.A1SeatSniper?.open();
@@ -2979,7 +2984,51 @@ function createBtn(label, url, isCustom=true){
       const n = parseFloat(v);
       return Number.isFinite(n) ? n : 0;
     }
+    function parseDocumentDate(value){
+      const raw=String(value||'').trim();if(!raw)return '';
+      const iso=raw.match(/^(\d{4})-(\d{2})-(\d{2})$/),us=raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+      if(!iso&&!us)return null;
+      const [year,month,day]=(iso?iso.slice(1):[us[3],us[1],us[2]]).map(Number);
+      if(year<1000||year>9999||month<1||month>12||day<1||day>31)return null;
+      const date=new Date(Date.UTC(year,month-1,day));
+      if(date.getUTCFullYear()!==year||date.getUTCMonth()!==month-1||date.getUTCDate()!==day)return null;
+      return date.toISOString().slice(0,10);
+    }
+    function normalizeDocumentDate(value){return parseDocumentDate(value)??String(value||'').trim();}
+    function formatDocumentDateInput(value){
+      const date=parseDocumentDate(value);return date?date.slice(5,7)+'/'+date.slice(8,10)+'/'+date.slice(0,4):String(value||'');
+    }
+    function addDocumentCalendar(el){
+      if(el.parentElement?.classList.contains('document-date-control'))return;
+      const wrapper=document.createElement('span');wrapper.className='document-date-control';el.before(wrapper);wrapper.append(el);
+      const native=document.createElement('input');native.type='date';native.className='document-date-native';native.tabIndex=-1;native.setAttribute('aria-label','Calendar date');
+      const button=document.createElement('button');button.type='button';button.className='btn';button.textContent='Calendar';button.setAttribute('aria-label','Open calendar for '+(wrapper.closest('label')?.firstChild?.textContent?.trim()||'date'));
+      wrapper.append(button,native);
+      button.onclick=()=>{
+        native.value=parseDocumentDate(el.value)||'';
+        try{if(typeof native.showPicker!=='function')throw new Error();native.showPicker();}
+        catch{native.classList.add('is-visible');native.tabIndex=0;native.focus();}
+      };
+      native.addEventListener('change',()=>{el.value=formatDocumentDateInput(native.value);el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));native.classList.remove('is-visible');native.tabIndex=-1;});
+    }
+    function validateDocumentDateField(el){
+      const valid=parseDocumentDate(el.value)!==null;
+      el.setCustomValidity(valid?'':'Enter a valid date with a four-digit year (MM/DD/YYYY).');
+      el.setAttribute('aria-invalid',String(!valid));return valid;
+    }
+    function validateDocumentFields(){
+      const editor=document.getElementById('invoiceEditor');
+      for(const el of editor.querySelectorAll('[data-document-date]')){
+        if(!validateDocumentDateField(el)){el.reportValidity();el.focus();return false;}
+      }
+      for(const el of editor.querySelectorAll('[data-field="qty"]')){
+        const override=editor.querySelector('[data-line="'+el.dataset.line+'"][data-field="qtyOverride"]');
+        if(override&&(!el.value||!el.checkValidity())){alert('Enter a whole number of nights (at least 1).');el.focus();return false;}
+      }
+      return true;
+    }
     function hotelStayDays(checkInDate, checkOutDate, fallback=0){
+      checkInDate=parseDocumentDate(checkInDate);checkOutDate=parseDocumentDate(checkOutDate);
       if (checkInDate && checkOutDate) {
         const startParts = String(checkInDate).split('-').map(Number);
         const endParts = String(checkOutDate).split('-').map(Number);
@@ -3045,21 +3094,38 @@ function createBtn(label, url, isCustom=true){
       return line.description ? nl2br(line.description) : '&nbsp;';
     }
 
+    function documentWorkspaceKind(){return document.getElementById('invoiceHistoryKind').value==='purchase'?'purchase':'invoice';}
+    function documentKind(type){return isPurchaseOrderType(type)?'purchase':'invoice';}
+    function switchDocumentWorkspace(kind){
+      if(kind===documentWorkspaceKind())return;
+      window.A1Drafts?.flush();
+      setInvoiceHistoryKind(kind);
+      openInvoiceMode('history');
+    }
+    function openWorkspaceEditor(){
+      if(documentKind(document.getElementById('invType').value)!==documentWorkspaceKind())startWorkspaceDocument(documentWorkspaceKind());
+      else openInvoiceMode('editor');
+    }
     function setInvoiceHistoryKind(kind){
-      if(!['','invoice','purchase'].includes(kind))return;
-      document.getElementById('invoiceHistoryKind').value=kind;
+      if(!['invoice','purchase'].includes(kind))return;
+      document.getElementById('invoiceHistoryKind').value=kind;document.getElementById('latestDraftMessage').textContent='';
       document.querySelectorAll('[data-history-kind]').forEach(button=>{
         const active=button.dataset.historyKind===kind;
         button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));
       });
-      invoiceHistoryPage=0;renderInvoiceHistory();
+      const po=kind==='purchase',label=po?'Purchase Order':'Invoice',plural=po?'Purchase Orders':'Invoices';
+      const labels={workspaceEditorButton:label+' Editor',workspaceNewButton:'New '+label,workspaceHistoryButton:'Saved '+plural,workspacePresetsButton:(po?'Vendors':'Customers')+' / Presets',workspaceClearButton:'Clear '+label+' History',workspaceSearchLabel:'Search Saved '+plural};
+      for(const [id,text] of Object.entries(labels))document.getElementById(id).textContent=text;
+      document.getElementById('invoiceHistorySearch').placeholder='Search '+label+' #, '+(po?'vendor':'customer')+', or status…';
+      document.getElementById('invoiceHistoryYear').value='';
+      invoiceHistoryPage=0;renderInvoiceHistory();window.A1Drafts?.render();
     }
     function startWorkspaceDocument(kind){
       const area=isTravelInvoiceType(document.getElementById('invType').value)?'travel':'ticket';
       setInvoiceHistoryKind(kind);startNewInvoice((kind==='purchase'?'po-':'invoice-')+area);showSection('invoices');
     }
     function openInvoiceMode(mode){
-      window.A1Drafts?.flush();
+      if(mode!=='editor')window.A1Drafts?.flush();
       const drafts=document.getElementById('invoiceDraftsPanel');if(drafts)drafts.style.display=mode==='drafts'?'block':'none';
       if(mode==='drafts'){window.A1Drafts?.render();window.A1Drafts?.refresh(true);}
       const editor = document.getElementById('invoiceEditor');
@@ -3136,7 +3202,7 @@ function createBtn(label, url, isCustom=true){
     }
 
     function createInvoiceFromPurchaseOrder(){
-      if(invoiceSaveInFlight)return;
+      if(invoiceSaveInFlight||!validateDocumentFields())return;
       if(!A1Data.authenticated()||!A1Data.canAccess('invoices'))return;
       const source=collectInvoiceFromForm();
       if(!isPurchaseOrderType(source.type))return;
@@ -3165,6 +3231,7 @@ function createBtn(label, url, isCustom=true){
     }
 
     function refreshDocumentLabels(type){
+      const po=isPurchaseOrderType(type),role=po?'vendor':'customer',label=documentLabel(type);
       const numberLabel = document.getElementById('invNumberLabel');
       if (numberLabel){
         numberLabel.childNodes[0].textContent = documentNumberLabel(type);
@@ -3173,16 +3240,46 @@ function createBtn(label, url, isCustom=true){
       const convert=document.getElementById('poToInvoiceButton');if(convert)convert.hidden=!isPurchaseOrderType(type);
       const markupControl=document.getElementById('poMarkupControl');if(markupControl)markupControl.hidden=!isPurchaseOrderType(type);
       const save=document.getElementById('documentSaveButton'),email=document.getElementById('documentEmailButton');
-      if(save)save.textContent='Save '+documentLabel(type);if(email)email.textContent='Email '+documentLabel(type);
+      if(save)save.textContent='Save '+label;if(email)email.textContent='Email '+label;
+      document.getElementById('documentContactLabel').textContent='Saved '+(po?'Vendor':'Customer');
+      document.getElementById('documentContactSave').textContent='Save '+label.toLowerCase()+' details to '+role;
+      document.getElementById('documentContactHelp').textContent='Select a saved '+role+' first. '+label+' edits stay on this '+label.toLowerCase()+' until you save them to that '+role+'.';
+      document.getElementById('documentCompanyLabel').textContent=po?'Vendor / Company':'Customer / Company';
+      document.getElementById('invClientCompany').placeholder=po?'Vendor / Company':'Customer / Company';
+      document.getElementById('invNotes').placeholder=label+' notes or internal reference';
+      document.getElementById('documentInternalHelp').textContent='Payment references, costs and tags are saved with the '+label.toLowerCase()+'. Internal details do not change totals or appear in PDFs or emails.';
+      const picker=document.getElementById('sharedContactPicker');picker.dataset.contactKind=role;
+      document.getElementById('internalVendorLabel').hidden=po;
+      const options=document.getElementById('invType').options;
+      for(const option of options){option.hidden=documentKind(option.value)!==documentKind(type);option.disabled=option.hidden;}
+      window.A1SkyboxUI?.populatePickers(picker);
+
     }
 
+    function renderDocumentRelationships(){
+      const wrap=document.getElementById('documentRelationships');if(!wrap)return;
+      wrap.replaceChildren();wrap.hidden=true;
+      if(!currentInvoiceSnapshot.id)return;
+      const invoice=currentInvoiceSnapshot,items=A1Data.invoices();
+      const add=(label,id)=>{
+        const button=document.createElement('button');button.type='button';button.className='btn';button.textContent=label;
+        button.onclick=()=>loadInvoiceFromHistory(id);wrap.append(button);wrap.hidden=false;
+      };
+      if(isPurchaseOrderType(invoice.type)){
+        for(const item of items.filter(i=>!isPurchaseOrderType(i.type)&&i.sourcePurchaseOrder?.id===invoice.id))add('Related Invoice #'+item.number,item.id);
+      }else if(invoice.sourcePurchaseOrder){
+        const source=items.find(i=>i.id===invoice.sourcePurchaseOrder.id&&isPurchaseOrderType(i.type));
+        if(source)add('Related Purchase Order #'+source.number,source.id);
+        else{wrap.textContent='Related Purchase Order #'+(invoice.sourcePurchaseOrder.number||'Unavailable');wrap.hidden=false;}
+      }
+    }
     function renderInvoiceInternalFields(invoice){
       const wrap=document.getElementById('invoiceInternalFields');
       if(wrap){
         wrap.innerHTML=A1InvoiceFields.fields.map(([key,label,id])=>`<label>${escHtml(label)}<${key==='internalNotes'?'textarea':'input'} id="${id}"${key==='internalNotes'?'':` type="text" value="${escHtml(String(invoice[key]??''))}"`}>${key==='internalNotes'?escHtml(String(invoice[key]??''))+'</textarea>':''}</label>`).join('');
       }
       const original=document.getElementById('invoiceOriginalFields');
-      if(original)original.innerHTML=invoice.skybox&&Object.keys(invoice.skybox).length?Object.entries(invoice.skybox).map(([key,value])=>`<label>${escHtml(key)}<textarea readonly>${escHtml(String(value??''))}</textarea></label>`).join(''):'<p>No original Skybox report is attached to this A1-created invoice.</p>';
+      if(original)original.innerHTML=invoice.skybox&&Object.keys(invoice.skybox).length?Object.entries(invoice.skybox).map(([key,value])=>`<label>${escHtml(key)}<textarea readonly>${escHtml(String(value??''))}</textarea></label>`).join(''):'<p>No original Skybox report is attached to this A1-created document.</p>';
     }
     window.addEventListener('focus',()=>{if(document.getElementById('invoiceEditor')?.offsetParent)refreshInvoiceNumberPreview();});
     let invoiceNumberPreviewRequest=0;
@@ -3203,7 +3300,7 @@ function createBtn(label, url, isCustom=true){
       }
     }
     function setInvoiceToForm(invoice){
-      window.A1Drafts?.before('invoice');
+      window.A1Drafts?.before('invoice',invoice.id!==currentInvoiceId);
       const markupDialog=document.getElementById('invoiceMarkupDialog');if(markupDialog?.open)markupDialog.close();
       invoiceMarkupTarget=null;
       const contactPicker=document.getElementById('sharedContactPicker');
@@ -3218,20 +3315,21 @@ function createBtn(label, url, isCustom=true){
       currentInvoiceSavedName = invoice.savedName || '';
       setFieldValue('invType', invoice.type || 'invoice-ticket');
       refreshDocumentLabels(invoice.type || 'invoice-ticket');
+      if(documentWorkspaceKind()!==documentKind(invoice.type))setInvoiceHistoryKind(documentKind(invoice.type));
       setFieldValue('invNumber',currentInvoiceAutoNumber?'':invoice.number||'');
       document.getElementById('invNumber').readOnly=currentInvoiceAutoNumber||invoice.numberAssignedByDB===true;
-      document.getElementById('invNumber').placeholder=currentInvoiceAutoNumber?'Loading next number…':'Invoice number';
+      document.getElementById('invNumber').placeholder=currentInvoiceAutoNumber?'Loading next number…':documentNumberLabel(invoice.type);
       refreshInvoiceNumberPreview();
       renderInvoiceInternalFields(invoice);
       const conversionNotice=document.getElementById('poConversionNotice');
-      if(conversionNotice){conversionNotice.hidden=!invoice.sourcePurchaseOrder;conversionNotice.textContent=invoice.sourcePurchaseOrder?'Created from PO #'+invoice.sourcePurchaseOrder.number+' with '+invoice.sourcePurchaseOrder.markupPercent+'% markup on line prices. Select the customer and review tax and shipping before saving.':'';}
-      setFieldValue('invVendorId',invoice.vendorId||'');
+      if(conversionNotice){conversionNotice.hidden=!invoice.sourcePurchaseOrder;conversionNotice.textContent=invoice.sourcePurchaseOrder?'Created from PO #'+invoice.sourcePurchaseOrder.number+' with '+invoice.sourcePurchaseOrder.markupPercent+'% markup on line prices.'+(currentInvoiceAutoNumber?' Select the customer and review tax and shipping before saving.':''):'';}
+      setFieldValue('invVendorId',invoice.vendorId||(isPurchaseOrderType(invoice.type)&&invoice.contactKind==='vendor'?invoice.contactId:'')||'');
       const vendorPicker=document.getElementById('invoiceVendorPicker');if(vendorPicker)vendorPicker.value='';
-      setFieldValue('invCreated', invoice.createdDate || '');
-      setFieldValue('invDue', invoice.dueDate || '');
+      setFieldValue('invCreated', formatDocumentDateInput(invoice.createdDate || ''));
+      setFieldValue('invDue', formatDocumentDateInput(invoice.dueDate || ''));
       setFieldValue('invFulfillment', invoice.fulfillmentStatus ?? 'Pending');
       setFieldValue('invExternalReference', invoice.externalReference || '');
-      setFieldValue('invInHandDate', invoice.inHandDate || invoice.externalDate || '');
+      setFieldValue('invInHandDate', formatDocumentDateInput(invoice.inHandDate || invoice.externalDate || ''));
       setFieldValue('invTerms', invoice.terms || '');
       setFieldValue('invPaymentType', invoice.paymentType || '');
       setFieldValue('invDeliveryMethod', invoice.deliveryMethod || '');
@@ -3250,6 +3348,7 @@ function createBtn(label, url, isCustom=true){
       renderLineItems(invoice.lines || [invoiceLineBase(invoice.type)]);
       refreshInvoiceDatalists();
       refreshInvoicePreview();
+      renderDocumentRelationships();
       bindDocumentDraft('invoice');
     }
 
@@ -3263,14 +3362,14 @@ function createBtn(label, url, isCustom=true){
         const labels = invoiceLineLabels(lineType);
         const isHotel = isHotelLineType(lineType);
         const showSeating = lineTypeUsesSeating(lineType);
-        const qtyValue = isHotel ? hotelStayDays(line.lineDate, line.checkOutDate, line.qty) : (line.qty ?? 1);
+        const qtyValue = isHotel && !line.qtyOverride ? hotelStayDays(line.lineDate, line.checkOutDate, line.qty) : (line.qty ?? 1);
         const displayLine = Object.assign({}, line, { qty: qtyValue });
         const lineTypeOptionsHtml = INVOICE_LINE_TYPE_OPTIONS.map(option => `<option value="${escHtml(option)}"${option === lineType ? ' selected' : ''}>${escHtml(option)}</option>`).join('');
         const dateFieldsHtml = isHotel ? `
-            <label>Check In Date<input type="date" data-line="${idx}" data-field="lineDate" value="${escHtml(line.lineDate || '')}"></label>
-            <label>Check Out Date<input type="date" data-line="${idx}" data-field="checkOutDate" value="${escHtml(line.checkOutDate || '')}"></label>
+            <label>Check In Date<input type="text" data-document-date placeholder="MM/DD/YYYY" autocomplete="off" data-line="${idx}" data-field="lineDate" value="${escHtml(formatDocumentDateInput(line.lineDate))}"></label>
+            <label>Check Out Date<input type="text" data-document-date placeholder="MM/DD/YYYY" autocomplete="off" data-line="${idx}" data-field="checkOutDate" value="${escHtml(formatDocumentDateInput(line.checkOutDate))}"></label>
         ` : `
-            <label>Date<input type="date" data-line="${idx}" data-field="lineDate" value="${escHtml(line.lineDate || '')}"></label>
+            <label>Date<input type="text" data-document-date placeholder="MM/DD/YYYY" autocomplete="off" data-line="${idx}" data-field="lineDate" value="${escHtml(formatDocumentDateInput(line.lineDate))}"></label>
             <label>Time<input type="time" data-line="${idx}" data-field="lineTime" value="${escHtml(line.lineTime || '')}"></label>
         `;
         const seatingFieldsHtml = showSeating ? `
@@ -3300,7 +3399,8 @@ function createBtn(label, url, isCustom=true){
             <label>${escHtml(labels.venue)}<input list="venueList" type="text" data-line="${idx}" data-field="venue" value="${escHtml(line.venue || '')}" placeholder="${escHtml(labels.venuePlaceholder)}"></label>
             <label>Location<input type="text" data-line="${idx}" data-field="location" value="${escHtml(line.location || '')}" placeholder="City, State"></label>
             ${seatingFieldsHtml}
-            <label>${isHotel ? 'Nights' : 'Qty'}<input type="number" min="0" step="1" data-line="${idx}" data-field="qty" value="${escHtml(qtyValue)}"${isHotel ? ' readonly' : ''}></label>
+            <label>${isHotel ? 'Days / Nights' : 'Qty'}<input type="number" min="${isHotel?1:0}" step="1" data-line="${idx}" data-field="qty" value="${escHtml(String(qtyValue))}"></label>
+            ${isHotel ? `<input type="hidden" data-line="${idx}" data-field="qtyOverride" value="${line.qtyOverride?'true':''}"><div class="hotel-night-control"><small data-night-mode="${idx}">${line.qtyOverride?'Manual override':'Calculated from dates'}</small><button type="button" class="btn" onclick="resetHotelNights(${idx})">Use calculated nights</button></div>` : ''}
             ${isHotel ? `<label>Rooms<input type="number" min="1" step="1" data-line="${idx}" data-field="rooms" value="${escHtml(line.rooms ?? 1)}"></label>` : ''}
             <label>${escHtml(labels.unitCost)}<input type="number" min="0" step="0.01" data-line="${idx}" data-field="unitCost" value="${escHtml(line.unitCost ?? 0)}"></label>
             <label class="full">Description / Details<textarea style="${isTravelInvoiceType(type) ? 'min-height:160px;' : ''}" data-line="${idx}" data-field="description" placeholder="Description, inclusions, package notes, travel details, VIP add-ons, parking notes, etc.">${escHtml(line.description || '')}</textarea></label>
@@ -3308,22 +3408,28 @@ function createBtn(label, url, isCustom=true){
         `;
         wrap.appendChild(lineEl);
       });
-      wrap.querySelectorAll('input, textarea, select').forEach(el => {
-        el.addEventListener('input', refreshInvoicePreview);
-        el.addEventListener('change', (event) => {
-          const changedField = event.target?.dataset?.field;
-          if (changedField === 'lineType' || changedField === 'lineDate' || changedField === 'checkOutDate') {
-            const invoice = collectInvoiceFromForm();
-            const changedLine = invoice.lines[Number(event.target?.dataset?.line)];
-            if (changedField === 'lineType' || isHotelLineType(changedLine?.lineType)) {
-              renderLineItems(invoice.lines);
-            }
+      wrap.querySelectorAll('[data-document-date]').forEach(addDocumentCalendar);
+      wrap.querySelectorAll('input:not(.document-date-native), textarea, select').forEach(el => {
+        el.addEventListener('input', () => {
+          if(el.dataset.field==='qty'){
+            const flag=wrap.querySelector('[data-line="'+el.dataset.line+'"][data-field="qtyOverride"]');
+            if(flag)flag.value='true';
           }
+          if(el.hasAttribute('data-document-date'))validateDocumentDateField(el);
+          refreshInvoicePreview();
+        });
+        el.addEventListener('change', () => {
+          if(el.dataset.field==='lineType')renderLineItems(collectInvoiceFromForm().lines);
+          else if(el.hasAttribute('data-document-date')&&validateDocumentDateField(el))el.value=formatDocumentDateInput(el.value);
           refreshInvoicePreview();
         });
       });
     }
 
+    function resetHotelNights(idx){
+      const flag=document.querySelector('#invoiceLines [data-line="'+idx+'"][data-field="qtyOverride"]');
+      if(flag){flag.value='';refreshInvoicePreview();window.A1Drafts?.noteActivity?.();}
+    }
     function addLineItem(){
       const invoice = collectInvoiceFromForm();
       invoice.lines.push(invoiceLineBase(invoice.type));
@@ -3368,11 +3474,11 @@ function createBtn(label, url, isCustom=true){
         savedName: currentInvoiceSavedName || '',
         type: document.getElementById('invType')?.value || 'invoice-ticket',
         number: currentInvoiceAutoNumber?'':(document.getElementById('invNumber')?.value || '').trim(),
-        createdDate: document.getElementById('invCreated')?.value || '',
-        dueDate: document.getElementById('invDue')?.value || '',
+        createdDate: normalizeDocumentDate(document.getElementById('invCreated')?.value),
+        dueDate: normalizeDocumentDate(document.getElementById('invDue')?.value),
         fulfillmentStatus: document.getElementById('invFulfillment')?.value || '',
         externalReference: document.getElementById('invExternalReference')?.value || '',
-        inHandDate: document.getElementById('invInHandDate')?.value || '',
+        inHandDate: normalizeDocumentDate(document.getElementById('invInHandDate')?.value),
         terms: document.getElementById('invTerms')?.value || '',
         paymentType: document.getElementById('invPaymentType')?.value || '',
         deliveryMethod: document.getElementById('invDeliveryMethod')?.value || '',
@@ -3401,12 +3507,18 @@ function createBtn(label, url, isCustom=true){
       invoice.lines = Object.keys(rows).sort((a,b) => Number(a) - Number(b)).map(key => {
         const row = rows[key];
         row.lineType = row.lineType || invoiceLineTypeDefault(invoice.type);
-        row.qty = isHotelLineType(row.lineType) ? hotelStayDays(row.lineDate, row.checkOutDate, row.qty) : parseNum(row.qty || 0);
+        row.lineDate=normalizeDocumentDate(row.lineDate);row.checkOutDate=normalizeDocumentDate(row.checkOutDate);
+        row.qtyOverride=isHotelLineType(row.lineType)&&row.qtyOverride==='true';
+        row.qty = isHotelLineType(row.lineType) && !row.qtyOverride ? hotelStayDays(row.lineDate, row.checkOutDate, row.qty) : parseNum(row.qty || 0);
         row.unitCost = parseNum(row.unitCost || 0);
         if(isHotelLineType(row.lineType))row.rooms=Math.max(1,Math.floor(parseNum(row.rooms??1)));
         return row;
       });
       if (!invoice.lines.length) invoice.lines = [invoiceLineBase(invoice.type)];
+      if(isPurchaseOrderType(invoice.type)){
+        if(invoice.contactKind==='vendor'&&invoice.contactId){invoice.vendorId=invoice.contactId;invoice.vendor=invoice.clientCompany||invoice.clientContact||invoice.vendor;}
+        else if(invoice.contactKind==='customer'){invoice.contactId='';invoice.contactKind='';}
+      }
       return invoice;
     }
 
@@ -3415,7 +3527,14 @@ function createBtn(label, url, isCustom=true){
       if(!currentInvoiceAutoNumber)setFieldValue('invNumber', invoice.number);
       const preview = document.getElementById('invoicePreview');
       if (!preview) return;
-      invoice.lines.forEach((line,idx)=>{const total=document.querySelector('#invoiceLines .line-item:nth-child('+(idx+1)+') .line-item-total');if(total)total.textContent=money(invoiceLineAmount(line));});
+      invoice.lines.forEach((line,idx)=>{
+        if(isHotelLineType(line.lineType)){
+          const qty=document.querySelector('#invoiceLines [data-line="'+idx+'"][data-field="qty"]');
+          if(qty&&!line.qtyOverride)qty.value=String(line.qty);
+          const mode=document.querySelector('[data-night-mode="'+idx+'"]');
+          if(mode)mode.textContent=line.qtyOverride?'Manual override':'Calculated from dates';
+        }
+        const total=document.querySelector('#invoiceLines .line-item:nth-child('+(idx+1)+') .line-item-total');if(total)total.textContent=money(invoiceLineAmount(line));});
       const subtotal = invoiceSubtotal(invoice);
       const total = invoiceTotal(invoice);
       const balance = invoiceBalance(invoice);
@@ -3488,7 +3607,7 @@ function createBtn(label, url, isCustom=true){
           <div><div class="label">In Hand Date</div><div class="value">${escHtml(formatInvoiceDate(invoice.inHandDate) || '-')}</div></div>
         </div>
 
-        <div class="sky-customer">Customer: <span>${escHtml([invoice.clientContact, invoice.clientCompany].filter(Boolean).join(' ') || invoice.clientCompany || '-')}</span></div>
+        <div class="sky-customer">${isPurchaseOrderType(invoice.type)?'Vendor':'Customer'}: <span>${escHtml([invoice.clientContact, invoice.clientCompany].filter(Boolean).join(' ') || invoice.clientCompany || '-')}</span></div>
         <div class="sky-rule"></div>
 
         <div class="sky-three-col">
@@ -3508,7 +3627,7 @@ function createBtn(label, url, isCustom=true){
           </div>
         </div>
 
-        <div class="sky-section-title">Invoice Lines</div>
+        <div class="sky-section-title">${docLabel} Lines</div>
         <div class="sky-rule"></div>
         <div class="sky-lines-wrap invoice-section invoice-lines-section">
           <table>
@@ -3538,15 +3657,25 @@ function createBtn(label, url, isCustom=true){
             <div class="row"><span class="strong">Marked as:</span><span class="strong">${escHtml(invoice.status || 'Unpaid')}</span></div>
           </div>
           <div class="sky-right-totals">
-            <div class="row grand"><span>Invoice Total:</span><span>${money(total)}</span></div>
+            <div class="row grand"><span>${docLabel} Total:</span><span>${money(total)}</span></div>
             <div class="row grand"><span>Outstanding Balance:</span><span>${money(balance)}</span></div>
           </div>
         </div>
       `;
     }
 
+    function workspaceContactPresets(kind){
+      const values={clientCompanies:[],clientContacts:[],clientEmails:[],clientPhones:[]};
+      const keys={clientCompanies:'clientCompany',clientContacts:'clientContact',clientEmails:'clientEmail',clientPhones:'clientPhone'};
+      const seen=Object.fromEntries(Object.keys(keys).map(key=>[key,new Set()]));
+      for(const i of A1Data.invoices().filter(i=>documentKind(i.type)===kind))for(const [key,field] of Object.entries(keys)){
+        const value=String(i[field]||'').trim(),lower=value.toLowerCase();
+        if(value&&!seen[key].has(lower)){seen[key].add(lower);values[key].push(value);}
+      }
+      return values;
+    }
     function refreshInvoiceDatalists(){
-      const presets = loadInvoicePresets();
+      const presets = {...loadInvoicePresets(),...workspaceContactPresets(documentKind(document.getElementById('invType').value))};
       const mapping = {
         clientCompanyList: presets.clientCompanies,
         clientContactList: presets.clientContacts,
@@ -3566,13 +3695,14 @@ function createBtn(label, url, isCustom=true){
     }
 
     async function saveInvoice(){
-      if(invoiceSaveInFlight)return;
+      if(invoiceSaveInFlight||!validateDocumentFields())return;
       const invoice = collectInvoiceFromForm();
+      const label=documentLabel(invoice.type);
       const draftTicket=window.A1Drafts?.ticket('invoice');
       const items = loadInvoices();
       const duplicateNumber = items.find(item => item.number === invoice.number && item.id !== invoice.id);
       if (!invoice.autoNumber && duplicateNumber){
-        alert('That invoice number already exists in history. Please use a different number.');
+        alert('That '+label.toLowerCase()+' number already exists in history. Please use a different number.');
         return;
       }
       const idx = items.findIndex(item => item.id === invoice.id);
@@ -3597,7 +3727,7 @@ function createBtn(label, url, isCustom=true){
         const saved=await A1Data.save(invoice,presets,currentInvoiceVersion,draftTicket);
         savedToCloud=true;
         window.A1Drafts?.saved(draftTicket);
-        if(currentInvoiceId!==invoice.id){refreshCloudViews();alert('Invoice #'+saved.number+' saved to Supabase.');return;}
+        if(currentInvoiceId!==invoice.id){refreshCloudViews();alert(label+' #'+saved.number+' saved to Supabase.');return;}
         currentInvoiceAutoNumber=false;refreshInvoiceNumberPreview();currentInvoiceSnapshot=JSON.parse(JSON.stringify(saved));
         setFieldValue('invNumber',saved.number);
         document.getElementById('invNumber').readOnly=saved.numberAssignedByDB===true;
@@ -3606,12 +3736,13 @@ function createBtn(label, url, isCustom=true){
         currentInvoiceId = invoice.id;
         refreshCloudViews(); refreshInvoicePreview();
         window.A1Drafts?.baseline('invoice',currentInvoiceVersion);
-        alert('Invoice saved to Supabase.');
-      } catch(error) { alert((savedToCloud ? 'Invoice saved, but import review could not be completed: ' : 'Invoice was not saved: ') + error.message); }
+        alert(label+' saved to Supabase.');
+      } catch(error) { alert((savedToCloud ? label+' saved, but import review could not be completed: ' : label+' was not saved: ') + error.message); }
       finally{invoiceSaveInFlight=false;}
     }
 
     function exportInvoiceFile(){
+      if(!validateDocumentFields())return;
       const invoice = collectInvoiceFromForm();
       if(!currentInvoiceAutoNumber)setFieldValue('invNumber', invoice.number);
       const data = makePortableDoc('invoice', invoice);
@@ -3645,9 +3776,10 @@ function createBtn(label, url, isCustom=true){
     function renderInvoiceHistory(){
       const wrap = document.getElementById('invoiceHistoryList');
       if (!wrap) return;
-      const items = loadInvoices();
+      const items = loadInvoices().filter(item=>documentKind(item.type)===documentWorkspaceKind());
       if (!items.length){
-        wrap.innerHTML = '<div class="invoice-empty">No invoices or purchase orders saved yet.</div>';
+        document.getElementById('invoiceHistoryPager').replaceChildren();
+        wrap.innerHTML = '<div class="invoice-empty">No '+(documentWorkspaceKind()==='purchase'?'purchase orders':'invoices')+' saved yet.</div>';
         return;
       }
       const query = (document.getElementById('invoiceHistorySearch')?.value || '').trim().toLowerCase();
@@ -3671,7 +3803,7 @@ function createBtn(label, url, isCustom=true){
           <div class="invoice-history-head">
             <div>
               <strong>${escHtml(item.savedName || `${documentLabel(item.type)} #${item.number}`)}</strong>
-              <div style="margin-top:6px;color:#cbd5e1;">${escHtml(documentLabel(item.type))} #${escHtml(item.number)} · ${escHtml(item.clientCompany || 'No client')} · ${escHtml(documentTypeLabel(item.type || 'invoice-ticket'))} · ${A1History.origin(item)==='skybox'?'Skybox':'A1 Dashboard'}</div>
+              <div style="margin-top:6px;color:#cbd5e1;">${escHtml(documentLabel(item.type))} #${escHtml(item.number)} · ${escHtml(item.clientCompany || (isPurchaseOrderType(item.type)?'No vendor':'No customer'))} · ${escHtml(documentTypeLabel(item.type || 'invoice-ticket'))} · ${A1History.origin(item)==='skybox'?'Skybox':'A1 Dashboard'}</div>
             </div>
             <span class="invoice-chip">${escHtml(item.status || 'Unpaid')}</span>
           </div>
@@ -3691,9 +3823,9 @@ function createBtn(label, url, isCustom=true){
     function renderInvoicePresets(){
       const wrap = document.getElementById('invoicePresetsList');
       if (!wrap) return;
-      const presets = loadInvoicePresets();
+      const presets = {...loadInvoicePresets(),...workspaceContactPresets(documentWorkspaceKind())};
       const cards = [
-        ['Client Companies', presets.clientCompanies],
+        [documentWorkspaceKind()==='purchase'?'Vendor Companies':'Customer Companies', presets.clientCompanies],
         ['Contacts', presets.clientContacts],
         ['Emails', presets.clientEmails],
         ['Phones', presets.clientPhones],
@@ -3738,7 +3870,7 @@ function createBtn(label, url, isCustom=true){
       const items = loadInvoices();
       const invoice = items.find(item => item.id === id);
       if (!invoice) return;
-      const nextName = prompt('Enter a saved name for this invoice or purchase order.', invoice.savedName || `${documentLabel(invoice.type)} #${invoice.number}`);
+      const nextName = prompt('Enter a saved name for this '+documentLabel(invoice.type).toLowerCase()+'.', invoice.savedName || `${documentLabel(invoice.type)} #${invoice.number}`);
       if (nextName === null) return;
       invoice.savedName = String(nextName || '').trim();
       const loadedVersion = A1Data.version('invoice', id);
@@ -3753,17 +3885,19 @@ function createBtn(label, url, isCustom=true){
     }
 
     async function deleteInvoice(id){
-      if (!confirm('Delete this invoice from shared history on all devices?')) return;
+      const invoice=loadInvoices().find(item=>item.id===id);if(!invoice)return;
+      if (!confirm('Delete this '+documentLabel(invoice.type).toLowerCase()+' from shared history on all devices?')) return;
       try { await A1Data.remove(id); renderInvoiceHistory(); }
       catch(error) { alert('Delete failed: ' + error.message); }
     }
     async function clearInvoiceHistory(){
-      const snapshot = loadInvoices();
-      if (!confirm('Delete all ' + snapshot.length + ' loaded invoices and purchase orders from shared history on all devices, including documents hidden by filters?')) return;
+      const kind=documentWorkspaceKind(),plural=kind==='purchase'?'purchase orders':'invoices';
+      const snapshot = loadInvoices().filter(item=>documentKind(item.type)===kind);
+      if (!confirm('Delete all ' + snapshot.length + ' loaded '+plural+' from shared history on all devices, including documents hidden by filters? The other workspace is unaffected.')) return;
       try {
         for (const invoice of snapshot) await A1Data.remove(invoice.id);
-        renderInvoiceHistory(); startNewInvoice();
-      } catch(error) { renderInvoiceHistory(); alert('Clear stopped; some invoices may already have been deleted: ' + error.message); }
+        renderInvoiceHistory(); startWorkspaceDocument(kind);
+      } catch(error) { renderInvoiceHistory(); alert('Clear stopped; some documents may already have been deleted: ' + error.message); }
     }
 
     const LETTER_STORAGE_KEY = 'a1vip-form-letters-v1';
@@ -4903,6 +5037,7 @@ function createBtn(label, url, isCustom=true){
     }
 
     async function downloadInvoicePdf(){
+      if(!validateDocumentFields())return;
       refreshInvoicePreview();
       const invoice = collectInvoiceFromForm();
       const original = document.getElementById("invoicePreview");
@@ -5063,8 +5198,9 @@ function createBtn(label, url, isCustom=true){
     }
 
     function emailInvoice(){
+      if(!validateDocumentFields())return;
       const invoice = collectInvoiceFromForm();
-      if(invoice.autoNumber){alert('Save this invoice first so Supabase can assign its permanent number.');return;}
+      if(invoice.autoNumber){alert('Save this '+documentLabel(invoice.type).toLowerCase()+' first so Supabase can assign its permanent number.');return;}
       const docLabel = documentLabel(invoice.type);
       const subject = encodeURIComponent(`${docLabel} ${invoice.number} - ${invoice.clientCompany || 'A1 VIP Entertainment'}`);
       const body = encodeURIComponent(
@@ -5098,8 +5234,9 @@ function createBtn(label, url, isCustom=true){
       ].forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
-        el.addEventListener('input', refreshInvoicePreview);
-        el.addEventListener('change', refreshInvoicePreview);
+        if(el.hasAttribute('data-document-date'))addDocumentCalendar(el);
+        el.addEventListener('input',()=>{if(el.hasAttribute('data-document-date'))validateDocumentDateField(el);refreshInvoicePreview();});
+        el.addEventListener('change',()=>{if(el.hasAttribute('data-document-date')&&validateDocumentDateField(el))el.value=formatDocumentDateInput(el.value);refreshInvoicePreview();});
       });
     }
 

@@ -15,11 +15,11 @@ function ui(){
  return {w,dom,input,bind,rows,click,timers,interval:()=>interval,owner:id=>owner=id,access:value=>access=value,restored:()=>restored};
 }
 async function settle(){await new Promise(resolve=>setImmediate(resolve));}
-test('drafts save after editing and on the two-minute interval without a shared write',()=>{
+test('invoice drafts remain in memory until thirty minutes idle or leaving',()=>{
  const f=ui();f.bind();f.w.A1Drafts.flush();assert.equal(f.rows().length,0);
- f.input.value='New sale';f.input.dispatchEvent(new f.w.Event('input',{bubbles:true}));assert.equal(f.timers.at(-1).ms,1000);f.timers.at(-1).fn();assert.equal(f.rows()[0].data.value,'New sale');
+ f.input.value='New sale';f.input.dispatchEvent(new f.w.Event('input',{bubbles:true}));assert.equal(f.timers.at(-1).ms,1000);f.timers.at(-1).fn();assert.equal(f.rows().length,0);assert.equal(f.w.A1Drafts.cloudRows()[0].data.value,'New sale');assert.equal(f.timers.at(-2).ms,1800000);f.timers.at(-2).fn();assert.equal(f.rows()[0].data.value,'New sale');
  assert.match(f.w.document.querySelector('[role="status"]').textContent,/Draft saved/);assert.equal(f.interval().ms,120000);
- f.input.value='Additional lines';f.interval().fn();assert.equal(f.rows()[0].data.value,'Additional lines');f.dom.window.close();
+ f.input.value='Additional lines';f.interval().fn();assert.equal(f.rows()[0].data.value,'New sale');f.w.A1Drafts.flush();assert.equal(f.rows()[0].data.value,'Additional lines');f.dom.window.close();
 });
 test('starting another document preserves a separate recovery copy and original record version',async()=>{
  const f=ui();f.bind('first',3);f.input.value='First unfinished';f.w.A1Drafts.detach('invoice');f.input.value='';f.bind('second',null);f.input.value='Second unfinished';f.w.A1Drafts.flush();
@@ -34,7 +34,7 @@ test('save success clears only submitted revision and retains edits made while s
  f.w.A1Drafts.flush();assert.equal(f.rows()[0].version,4);const second=f.w.A1Drafts.ticket('invoice');f.w.A1Drafts.saved(second);f.w.A1Drafts.baseline('invoice',5);f.w.A1Drafts.flush();assert.equal(f.rows().length,0);f.dom.window.close();
 });
 test('a save failure leaves its recovery copy; returning to baseline removes obsolete copy',()=>{
- const f=ui();f.bind();f.input.value='Not saved';f.w.A1Drafts.ticket('invoice');assert.equal(f.rows().length,1);f.input.value='';f.w.A1Drafts.flush();assert.equal(f.rows().length,0);f.dom.window.close();
+ const f=ui();f.bind();f.input.value='Not saved';f.w.A1Drafts.ticket('invoice');assert.equal(f.rows().length,0);assert.equal(f.w.A1Drafts.cloudRows().length,1);f.w.A1Drafts.flush();assert.equal(f.rows().length,1);f.input.value='';f.w.A1Drafts.flush();assert.equal(f.rows().length,0);f.dom.window.close();
 });
 test('account and permission changes hide draft contents; logout keeps only owner-scoped recovery',()=>{
  const f=ui();f.bind();f.input.value='Private customer';f.w.dispatchEvent(new f.w.Event('a1-before-sign-out'));f.owner(null);f.w.dispatchEvent(new f.w.Event('a1-signed-out'));assert.equal(f.w.document.getElementById('draftRecovery').hidden,true);assert.equal(f.rows().length,1);
