@@ -1303,7 +1303,7 @@
 <script src="./a1-invoice-fields.js"></script>
 <script src="./a1-contacts.js?v=86"></script>
 <script src="./season-tickets.js?v=86"></script>
-<script src="./skybox-ui.js?v=92"></script>
+<script src="./skybox-ui.js?v=93"></script>
 <script src="./venue-links.js?v=79"></script>
 <script src="./seat-sniper.js?v=80"></script>
 <script src="./ticket-ui.js?v=82"></script>
@@ -3675,12 +3675,13 @@ function createBtn(label, url, isCustom=true){
       return values;
     }
     function refreshInvoiceDatalists(){
-      const presets = {...loadInvoicePresets(),...workspaceContactPresets(documentKind(document.getElementById('invType').value))};
+      const presets = loadInvoicePresets();
+      const contactSuggestions = window.A1SkyboxUI?.invoiceContactSuggestions?.() || {};
       const mapping = {
-        clientCompanyList: presets.clientCompanies,
-        clientContactList: presets.clientContacts,
-        clientEmailList: presets.clientEmails,
-        clientPhoneList: presets.clientPhones,
+        clientCompanyList: contactSuggestions.clientCompanyList,
+        clientContactList: contactSuggestions.clientContactList,
+        clientEmailList: contactSuggestions.clientEmailList,
+        clientPhoneList: contactSuggestions.clientPhoneList,
         termsList: presets.terms,
         paymentTypeList: presets.paymentTypes,
         deliveryMethodList: presets.deliveryMethods,
@@ -5236,7 +5237,7 @@ function createBtn(label, url, isCustom=true){
         if (!el) return;
         if(el.hasAttribute('data-document-date'))addDocumentCalendar(el);
         el.addEventListener('input',()=>{if(el.hasAttribute('data-document-date'))validateDocumentDateField(el);refreshInvoicePreview();});
-        el.addEventListener('change',()=>{if(el.hasAttribute('data-document-date')&&validateDocumentDateField(el))el.value=formatDocumentDateInput(el.value);refreshInvoicePreview();});
+        el.addEventListener('change',()=>{if(el.hasAttribute('data-document-date')&&validateDocumentDateField(el))el.value=formatDocumentDateInput(el.value);window.A1SkyboxUI?.chooseInvoiceSuggestion?.(id);refreshInvoicePreview();});
       });
     }
 

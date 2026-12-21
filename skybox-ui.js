@@ -75,15 +75,40 @@
   function pager(wrap,kind,max){
     for(const [label,delta] of [['Previous',-1],['Next',1]]){const b=node('button',label);b.className='btn';b.disabled=delta<0?pages[kind]===0:pages[kind]>=max;b.addEventListener('click',()=>{pages[kind]+=delta;kind==='purchase'?purchases():directory(kind);});wrap.append(b);}
   }
+  // Use the same field mapping for picker selection and unique form suggestions.
+  const invoiceContactValues=c=>({invClientCompany:c.company||c.displayName||'',invClientContact:c.name||[c.firstName,c.lastName].filter(Boolean).join(' ')||c.displayName||'',invClientEmail:c.email||'',invClientPhone:c.phone||c.phone2||'',invBillingAddress:c.address||'',invPaymentType:c.paymentMethod||''});
+  const invoiceContactLists={clientCompanyList:'invClientCompany',clientContactList:'invClientContact',clientEmailList:'invClientEmail',clientPhoneList:'invClientPhone'};
+  const contactKey=c=>c.kind+':'+c.id;
+  const normalized=value=>String(value??'').trim().toLowerCase();
+  function invoiceContacts(){const role=$('sharedContactPicker')?.dataset.contactKind||'customer';return A1Data.contacts().filter(c=>c.kind===role);}
+  function invoiceContactSuggestions(){
+    const contacts=invoiceContacts();
+    return Object.fromEntries(Object.entries(invoiceContactLists).map(([list,id])=>[list,[...new Set(contacts.map(c=>String(invoiceContactValues(c)[id]||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:'base'}))]));
+  }
+  function chooseInvoiceSuggestion(id){
+    if(!Object.values(invoiceContactLists).includes(id))return false;
+    const value=normalized($(id)?.value);if(!value)return false;
+    const matches=invoiceContacts().filter(c=>normalized(invoiceContactValues(c)[id])===value);
+    const status=$('invoiceContactMessage');
+    if(matches.length>1){if(status)status.textContent='Multiple saved contacts match. Choose the exact contact using the saved contact picker.';return false;}
+    if(matches.length!==1)return false;
+    const c=matches[0];
+    // An edit of a field belonging to the already selected contact must not reset other manual edits.
+    if($('invoiceContactKind')?.value===c.kind&&String($('invoiceContactId')?.value)===String(c.id))return false;
+    fill(c);return true;
+  }
   function fill(c){
     const role=$('sharedContactPicker')?.dataset.contactKind;
     if(role&&c.kind!==role)return;
+    const picker=$('sharedContactPicker');
+    if(picker){const search=picker._contactSearch;if(search?.value){search.value='';updatePicker(picker);}picker.value=contactKey(c);if(picker.value!==contactKey(c)){updatePicker(picker);picker.value=contactKey(c);}}
+    if($('invoiceContactMessage'))$('invoiceContactMessage').textContent='';
     invoiceContact={contact:JSON.parse(JSON.stringify(c)),version:typeof A1Data.contactVersion==='function'?A1Data.contactVersion(c.kind,c.id):0};
-    if($('invoiceContactId'))$('invoiceContactId').value=c.id;if($('invoiceContactKind'))$('invoiceContactKind').value=c.kind;
+    if($('invoiceContactId'))$('invoiceContactId').value=String(c.id);if($('invoiceContactKind'))$('invoiceContactKind').value=c.kind;
     if(role==='vendor'){
       $('invVendorId').value=c.id;$('invVendor').value=c.company||c.displayName;
     }
-    const map={invClientCompany:c.company||c.displayName,invClientContact:c.name||c.displayName,invClientEmail:c.email,invClientPhone:c.phone,invBillingAddress:c.address,invPaymentType:c.paymentMethod||''};
+    const map=invoiceContactValues(c);
     for(const [id,value] of Object.entries(map))$(id).value=value||'';
     refreshInvoicePreview();
   }
@@ -94,7 +119,7 @@
     const label=role==='vendor'?'purchase order':'invoice';
     if(!invoiceContact||invoiceContact.contact.kind!==role){status.textContent='Select the saved '+role+' you want to update first.';return;}
     const selection=invoiceContact,c=selection.contact;
-    const map={company:['invClientCompany',c.company||c.displayName],name:['invClientContact',c.name||c.displayName],email:['invClientEmail',c.email||''],phone:['invClientPhone',c.phone||''],address:['invBillingAddress',c.address||''],paymentMethod:['invPaymentType',c.paymentMethod||'']};
+    const map=Object.fromEntries(Object.entries({company:'invClientCompany',name:'invClientContact',email:'invClientEmail',phone:'invClientPhone',address:'invBillingAddress',paymentMethod:'invPaymentType'}).map(([key,id])=>[key,[id,String(invoiceContactValues(c)[id]||'')]]));
     const patch={};for(const [key,[id,original]] of Object.entries(map))if($(id).value!==original)patch[key]=$(id).value.trim();
     if(!Object.keys(patch).length){status.textContent='No contact changes to save.';return;}
     status.textContent='Saving contact details…';
@@ -102,8 +127,8 @@
     catch(error){status.textContent='Contact was not saved: '+error.message;}
   }
   function selected(picker){
-    const [kind,id]=picker.value.split(':');
-    return A1Data.contacts().find(c=>c.kind===kind&&c.id===id);
+    const value=picker?.value;
+    return value?A1Data.contacts().find(c=>contactKey(c)===value&&(!picker.dataset?.contactKind||c.kind===picker.dataset.contactKind)):undefined;
   }
   function appendLine(id,value){
     const field=$(id);if(!field||!value)return;
@@ -226,6 +251,6 @@
     populatePickers();
     if(A1Data.isAdmin?.()===true)refreshSyncStatus();
   }
-  window.A1SkyboxUI={read,commit,download,render,refreshSyncStatus,choose,chooseBooking,populatePickers,directory,purchases,fill,saveInvoiceContact,clearInvoiceContact};
+  window.A1SkyboxUI={read,commit,download,render,refreshSyncStatus,choose,chooseBooking,populatePickers,directory,purchases,fill,invoiceContactSuggestions,chooseInvoiceSuggestion,saveInvoiceContact,clearInvoiceContact};
   window.addEventListener('a1-signed-out',()=>{reset();clearInvoiceContact();});
 })();
